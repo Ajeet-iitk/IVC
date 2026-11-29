@@ -71,9 +71,6 @@ window.IVC = window.IVC || {};
     if (veil) return;
     veil = document.createElement('div'); veil.className = 'fire-veil'; veil.setAttribute('aria-hidden', 'true');
     document.body.appendChild(veil);
-    wash = document.createElement('div'); wash.className = 'sky-wash'; wash.setAttribute('aria-hidden', 'true');
-    wash.innerHTML = '<i class="sw-sun"></i><i class="sw-moon"></i><i class="sw-stars"></i>';
-    document.body.appendChild(wash);
     layout();
   }
 
@@ -100,12 +97,9 @@ window.IVC = window.IVC || {};
     if (veil) veil.classList.remove('on');
   }
 
-  function sweep(toNight) {
-    if (!wash || document.body.classList.contains('reduce-motion')) return;
-    wash.classList.remove('to-night', 'to-day');
-    void wash.offsetWidth;
-    wash.classList.add(toNight ? 'to-night' : 'to-day');
-    clearTimeout(sweep.t); sweep.t = setTimeout(() => wash.classList.remove('to-night', 'to-day'), 2600);
+  // the theme button does a small spin on change (the full-screen sun / moon sweep was removed)
+  function sweep() {
+    if (document.body.classList.contains('reduce-motion')) return;
     const btn = document.getElementById('themeBtn');
     if (btn) { btn.classList.remove('flip'); void btn.offsetWidth; btn.classList.add('flip'); }
   }
