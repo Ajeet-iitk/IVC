@@ -1731,3 +1731,11 @@ body.reduce-motion .decline-sim.hit,body.reduce-motion .decline-sim.hit-hard,bod
 .topnav{transition:transform .35s cubic-bezier(.2,.8,.3,1),background .8s ease,border-color .8s ease}
 .topnav.nav-hidden{transform:translateY(calc(-1 * var(--nav-h)));box-shadow:none}
 body.in-city .topnav.nav-hidden,body.in-game .topnav.nav-hidden{transform:translateY(-110%)}
+
+/* one audio control: the player button carries the mute state */
+#musicBtn{position:relative}
+#musicBtn.muted{opacity:.7}
+#musicBtn.muted::after{content:"";position:absolute;left:20%;right:20%;top:50%;height:3px;background:var(--accent);transform:rotate(-40deg);border-radius:2px}
+.mp-mute{margin-left:auto;width:40px;height:40px;display:grid;place-items:center;font-size:1.1rem;border-radius:2px;flex:0 0 auto;
+  background:color-mix(in srgb,var(--clay) 30%,var(--panel));box-shadow:0 -2px 0 var(--line),0 2px 0 var(--line),-2px 0 0 var(--line),2px 0 0 var(--line);margin-right:2px;transition:transform .15s}
+.mp-mute:hover{transform:translateY(-2px)}.mp-mute.off{background:var(--accent);color:#fff6e2}

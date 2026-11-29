@@ -448,7 +448,8 @@ window.IVC = window.IVC || {};
       const row = (label, key, min, max, step, fmt) => `<label class="mp-slider"><span>${label}<b data-mv="${key}"></b></span><input type="range" data-mk="${key}" min="${min}" max="${max}" step="${step}"></label>`;
       mPanel.innerHTML = `
         <div class="mp-now"><div class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="mp-title"><b id="mpName">—</b><span id="mpDesc"></span></div></div>
+          <div class="mp-title"><b id="mpName">—</b><span id="mpDesc"></span></div>
+          <button type="button" class="mp-mute" id="mpMute" aria-label="Sound on or off" title="Sound on / off">🔊</button></div>
         <div class="mp-ctrl">
           <button type="button" id="mpPrev" aria-label="Previous track">⏮</button>
           <button type="button" id="mpPlay" class="big" aria-label="Play or pause">▶</button>
@@ -470,6 +471,10 @@ window.IVC = window.IVC || {};
         mPanel.querySelector('#mpDesc').textContent = tracks[i].desc || '';
         const playing = !!S.music;
         mPanel.querySelector('#mpPlay').textContent = playing ? '❚❚' : '▶';
+        const soundOn = !!(S.music || S.sfx);
+        mPanel.querySelector('#mpMute').textContent = soundOn ? '🔊' : '🔇';
+        mPanel.querySelector('#mpMute').classList.toggle('off', !soundOn);
+        mBtn.classList.toggle('muted', !soundOn);
         mPanel.classList.toggle('playing', playing);
         mBtn.classList.toggle('playing', playing);
         mPanel.querySelectorAll('[data-mk]').forEach(inp => {
@@ -489,6 +494,12 @@ window.IVC = window.IVC || {};
         IVC.Audio.play('tap');
       });
       list.querySelectorAll('.mp-track').forEach(b => b.onclick = () => { IVC.Audio.unlock(); IVC.Settings.set('autoMood', false); IVC.Audio.setTrack(+b.dataset.i); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); });
+      mPanel.querySelector('#mpMute').onclick = () => {
+        IVC.Audio.unlock();
+        const on = IVC.Settings.get('music') || IVC.Settings.get('sfx');
+        IVC.Settings.set('music', !on); IVC.Settings.set('sfx', !on);
+        toast(on ? 'Sound off' : 'Sound on');
+      };
       mPanel.querySelector('#mpPlay').onclick = () => { IVC.Audio.unlock(); IVC.Settings.set('music', !IVC.Settings.get('music')); };
       mPanel.querySelector('#mpNext').onclick = () => { IVC.Audio.unlock(); IVC.Audio.next(); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); };
       mPanel.querySelector('#mpPrev').onclick = () => { IVC.Audio.unlock(); IVC.Audio.prev(); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); };
