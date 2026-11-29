@@ -53,8 +53,13 @@ window.IVC = window.IVC || {};
 
   function stampAt(pageX, pageY) {
     if (!IVC.PX || !IVC.PX.seal) return;
-    const k = pick(), night = document.documentElement.dataset.theme === 'night';
-    const size = window.matchMedia && window.matchMedia('(pointer: coarse)').matches ? 64 : 78;
+    const S = IVC.Settings;
+    const fixed = S.get('stampMotif');
+    const k = (fixed && fixed !== 'random' && KINDS.find(q => q.id === fixed)) || pick(), night = document.documentElement.dataset.theme === 'night';
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const base = { small: 52, medium: 78, large: 110 }[S.get('stampSize')] || 78;
+    const size = coarse ? Math.round(base * 0.82) : base;
+    const life = Number(S.get('stampLife'));
     const src = impression(k.id, size, night ? 'night' : 'day');
     const el = document.createElement('div');
     el.className = 'seal-stamp' + (night ? ' night' : '');
@@ -65,9 +70,11 @@ window.IVC = window.IVC || {};
     document.body.appendChild(el);
     live.push(el);
     while (live.length > 14) { const o = live.shift(); if (o.parentNode) o.parentNode.removeChild(o); }
-    setTimeout(() => el.classList.add('fade'), 4200);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); live = live.filter(x => x !== el); }, 7600);
-    if (IVC.Audio) IVC.Audio.play('stamp');
+    if (life > 0) {                                  // 0 = the impression stays until you leave the page
+      setTimeout(() => el.classList.add('fade'), life * 1000);
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); live = live.filter(x => x !== el); }, life * 1000 + 3400);
+    }
+    if (IVC.Audio && S.get('stampSound')) IVC.Audio.play('stamp');
 
     const have = load(), first = !have[k.id];
     have[k.id] = (have[k.id] || 0) + 1; save(have);
@@ -85,7 +92,7 @@ window.IVC = window.IVC || {};
 
   function init() {
     document.addEventListener('click', e => {
-      if (!IVC.Settings || !IVC.Settings.get('stamps')) return;
+      if (!IVC.Settings || !IVC.Settings.get('sealStamps')) return;
       if (document.body.classList.contains('in-city') || document.body.classList.contains('in-game')) return;
       if (skip(e.target)) return;
       if (window.getSelection && String(window.getSelection())) return;
@@ -96,7 +103,7 @@ window.IVC = window.IVC || {};
     });
     // a one-time nudge, a little while after arrival
     setTimeout(() => {
-      if (hinted || !IVC.Settings || !IVC.Settings.get('stamps')) return;
+      if (hinted || !IVC.Settings || !IVC.Settings.get('sealStamps')) return;
       hinted = true;
       try { if (localStorage.getItem('ivc.stamps.hint')) return; localStorage.setItem('ivc.stamps.hint', '1'); } catch (e) {}
       if (IVC.UI && IVC.UI.toast) IVC.UI.toast('Tip: click any empty space on a page to press an Indus seal into the clay', 'score');

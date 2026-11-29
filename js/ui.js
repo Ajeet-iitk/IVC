@@ -196,7 +196,6 @@ window.IVC = window.IVC || {};
       { label: 'Frozen', value: 0 }, { label: 'Slow', value: 0.5 }, { label: 'Normal', value: 1 },
       { label: 'Fast', value: 3 }, { label: 'Very fast', value: 8 }
     ])));
-    world.appendChild(setRow('Seal stamps', 'Click empty page space to press an Indus seal into the clay. Collect all eight motifs in the Codex.', switchEl('stamps')));
     world.appendChild(setRow(t('set_labels'), t('set_labels_d'), switchEl('labels')));
     world.appendChild(setRow(t('set_minimap'), t('set_minimap_d'), switchEl('minimap')));
     world.appendChild(setRow(t('set_hints'), t('set_hints_d'), switchEl('hints')));
@@ -238,6 +237,18 @@ window.IVC = window.IVC || {};
     sound.appendChild(setRow(t('set_sfx_vol'), '', rangeEl('sfxVol', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
 
     /* accessibility */
+    const st = group('set_group_stamps');
+    st.appendChild(setRow('Seal stamps', 'Click empty page space to press an Indus seal into the clay. Off by default — switch it on to play with it.', switchEl('sealStamps')));
+    st.appendChild(setRow('Stamp size', '', selectEl('stampSize', [{ label: 'Small', value: 'small' }, { label: 'Medium', value: 'medium' }, { label: 'Large', value: 'large' }])));
+    st.appendChild(setRow('Stamp lifetime', 'How long an impression stays before it fades.', selectEl('stampLife', [
+      { label: '2 seconds', value: 2 }, { label: '4 seconds', value: 4 }, { label: '8 seconds', value: 8 }, { label: '20 seconds', value: 20 }, { label: 'Stays until you leave', value: 0 }
+    ])));
+    st.appendChild(setRow('Stamp motif', 'Random favours seals you have not collected yet.', selectEl('stampMotif', [{ label: 'Random', value: 'random' }].concat((IVC.Stamp ? IVC.Stamp.KINDS : []).map(k => ({ label: k.name, value: k.id }))))));
+    st.appendChild(setRow('Stamp sound', 'The soft thud when a seal presses down.', switchEl('stampSound')));
+    const stBtn = document.createElement('button'); stBtn.type = 'button'; stBtn.className = 'btn btn-ghost btn-sm'; stBtn.textContent = 'Clear my seal cabinet';
+    stBtn.onclick = () => { try { localStorage.removeItem('ivc.stamps.v1'); } catch (e) {} if (IVC.UI && IVC.UI.refreshCodex) IVC.UI.refreshCodex(); toast('Seal cabinet cleared'); };
+    st.appendChild(setRow('Seal cabinet', 'Forget every motif you have pressed and start collecting again.', stBtn));
+
     const gm = group('set_group_games');
     gm.appendChild(setRow('Game difficulty', 'Easy, Normal or Hard — changes board sizes, speed, lives and hints in every game.', selectEl('gameDifficulty', [
       { label: 'Easy · relaxed with hints', value: 0 }, { label: 'Normal', value: 1 }, { label: 'Hard · for archaeologists', value: 2 }

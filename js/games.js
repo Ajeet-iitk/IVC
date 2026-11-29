@@ -30,16 +30,20 @@ window.IVC = window.IVC || {};
     const s = Math.floor(ms / 1000);
     return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
-  function bestOf(id) { return IVC.Progress.best(id); }
+  function diffIdx() { const d = Number(IVC.Settings && IVC.Settings.get('gameDifficulty')); return d === 0 || d === 2 ? d : 1; }
+  const bkey = id => id + (diffIdx() !== 1 ? ':d' + diffIdx() : '');
+  function bestOf(id) { return IVC.Progress.best(bkey(id)); }
   function saveBest(id, value, lower) {
-    const better = IVC.Progress.setBest(id, { value, lowerIsBetter: !!lower });
+    const better = IVC.Progress.setBest(bkey(id), { value, lowerIsBetter: !!lower });
     if (better) IVC.UI.toast('New best · ' + value, 'score');
     return better;
   }
 
   /* ═════════════ 1. SEAL MATCH ═════════════ */
   function SealMatch() {
-    const kinds = ['unicorn', 'bull', 'elephant', 'tiger', 'rhino', 'pashupati'];
+    const D = diffIdx();
+    const kinds = ['unicorn', 'bull', 'elephant', 'tiger', 'rhino', 'pashupati', 'fish', 'script'].slice(0, [4, 6, 8][D]);
+    let peek = 0;
     const art = {};
     kinds.forEach(k => { art[k] = PX.seal(k, 140); });
     let cards = [], moves = 0, up = [], lock = false, done = false, t = 0;
@@ -48,10 +52,12 @@ window.IVC = window.IVC || {};
       kinds.forEach(k => { cards.push({ k, s: 'down' }); cards.push({ k, s: 'down' }); });
       for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
       moves = 0; up = []; lock = false; done = false; t = 0;
+      peek = [3.2, 1.5, 0][D];                       // easier boards let you memorise the seals first
+      if (peek > 0) { cards.forEach(c => { c.s = 'up'; }); lock = true; }
       IVC.Games.setScore('MOVES 0');
     }
     reset();
-    const G = { cols: 4, rows: 3, cw: 150, ch: 130, gap: 14 };
+    const G = { cols: 4, rows: kinds.length * 2 / 4, cw: 150, ch: [150, 130, 104][D], gap: 14 };
     G.x0 = (CW - (G.cols * G.cw + (G.cols - 1) * G.gap)) / 2;
     G.y0 = (CH - (G.rows * G.ch + (G.rows - 1) * G.gap)) / 2;
     function cell(i) {
@@ -92,7 +98,10 @@ window.IVC = window.IVC || {};
       }
     }
     return {
-      tick(dt) { t += dt; },
+      tick(dt) {
+        t += dt;
+        if (peek > 0) { peek -= dt; if (peek <= 0) { cards.forEach(c => { if (c.s === 'up') c.s = 'down'; }); lock = false; IVC.Audio.play('tap'); } }
+      },
       paint(g) {
         g.fillStyle = '#101828'; g.fillRect(0, 0, CW, CH);
         for (let i = 0; i < cards.length; i++) {
@@ -120,9 +129,11 @@ window.IVC = window.IVC || {};
             rr(g, p.x, p.y + lift, G.cw, G.ch, 8); g.fill();
             g.strokeStyle = ok ? '#58c9b5' : '#a99a7c'; g.lineWidth = 3; g.stroke();
             const im = art[c.k];
-            g.drawImage(im, p.x + (G.cw - 108) / 2, p.y + 8 + lift, 108, 108);
+            const AS = Math.min(108, G.ch - 16);
+            g.drawImage(im, p.x + (G.cw - AS) / 2, p.y + (G.ch - AS) / 2 + lift, AS, AS);
           }
         }
+        if (peek > 0) text(g, 'MEMORISE THE SEALS · ' + Math.ceil(peek), CW / 2, 24, 15, '#f0c96a', 'center', '800');
         if (done) {
           g.fillStyle = 'rgba(10,16,24,.78)';
           rr(g, 190, 180, 340, 120, 14); g.fill();
@@ -137,10 +148,11 @@ window.IVC = window.IVC || {};
   /* ═════════════ 2. DRAIN LOGIC ═════════════ */
   function DrainLogic() {
     const N = 1, E = 2, S = 4, W = 8;
-    const size = 5, cell = 78, gap = 4;
+    const D = diffIdx(), size = [4, 5, 6][D], cell = [92, 78, 66][D], gap = 4;
     const x0 = (CW - (size * cell + (size - 1) * gap)) / 2;
     const y0 = (CH - (size * cell + (size - 1) * gap)) / 2 - 4;
     let grid = [], level = 1, moves = 0, connected = new Set(), solved = false, t = 0, flash = 0;
+    let pathCells = [], par = 0, idleT = 0;
     const DIRS = [
       { bit: N, dx: 0, dy: -1, opp: S }, { bit: E, dx: 1, dy: 0, opp: W },
       { bit: S, dx: 0, dy: 1, opp: N }, { bit: W, dx: -1, dy: 0, opp: E }
@@ -183,9 +195,11 @@ window.IVC = window.IVC || {};
         c.rot = Math.floor(Math.random() * 4);
         if (i === 0 && j === 0) c.rot = 0; // keep start readable
       }
+      pathCells = path.slice(); idleT = 0;
+      par = path.reduce((a, q) => a + ((4 - grid[q[1]][q[0]].rot) % 4), 0);
       moves = 0; solved = false; flash = 0;
       compute();
-      IVC.Games.setScore('LEVEL ' + level + ' · MOVES ' + moves);
+      IVC.Games.setScore('LEVEL ' + level + ' · MOVES ' + moves + ' / PAR ' + par);
     }
     function mask(c) { let m = c.m; for (let i = 0; i < c.rot; i++) m = rotate(m); return m; }
     function compute() {
@@ -215,10 +229,10 @@ window.IVC = window.IVC || {};
         const cx = x0 + i * (cell + gap), cy = y0 + j * (cell + gap);
         if (x > cx && x < cx + cell && y > cy && y < cy + cell) {
           grid[j][i].rot = (grid[j][i].rot + 1) % 4;
-          moves++;
+          moves++; idleT = 0;
           IVC.Audio.play('tap');
           compute();
-          IVC.Games.setScore('LEVEL ' + level + ' · MOVES ' + moves);
+          IVC.Games.setScore('LEVEL ' + level + ' · MOVES ' + moves + ' / PAR ' + par);
           if (solved) {
             flash = 1;
             IVC.Audio.play('water');
@@ -230,12 +244,13 @@ window.IVC = window.IVC || {};
       }
     }
     function paintPipe(g, cx, cy, m, wet) {
+      const kk = cell / 78;
       const col = wet ? '#2f7580' : '#8c8370';
       const hi = wet ? '#6ab5b8' : '#a9a08a';
       const half = cell / 2 - 6;
       // base disc
-      disc(g, cx, cy, 9, wet ? '#3f8f9a' : '#6f6858');
-      disc(g, cx, cy, 6, wet ? '#6ab5b8' : '#a9a08a');
+      disc(g, cx, cy, 9 * kk, wet ? '#3f8f9a' : '#6f6858');
+      disc(g, cx, cy, 6 * kk, wet ? '#6ab5b8' : '#a9a08a');
       const arms = [];
       if (m & N) arms.push([0, -1]);
       if (m & E) arms.push([1, 0]);
@@ -243,14 +258,14 @@ window.IVC = window.IVC || {};
       if (m & W) arms.push([-1, 0]);
       arms.forEach(a => {
         const ex = cx + a[0] * half, ey = cy + a[1] * half;
-        g.strokeStyle = col; g.lineWidth = 16; g.lineCap = 'butt';
+        g.strokeStyle = col; g.lineWidth = 16 * kk; g.lineCap = 'butt';
         g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke();
-        g.strokeStyle = hi; g.lineWidth = 6;
+        g.strokeStyle = hi; g.lineWidth = 6 * kk;
         g.beginPath(); g.moveTo(cx, cy); g.lineTo(ex, ey); g.stroke();
       });
     }
     return {
-      tick(dt) { t += dt; if (flash > 0) flash = Math.max(0, flash - dt * 1.6); },
+      tick(dt) { t += dt; idleT += dt; if (flash > 0) flash = Math.max(0, flash - dt * 1.6); },
       paint(g) {
         g.fillStyle = '#0f1a24'; g.fillRect(0, 0, CW, CH);
         // river source
@@ -276,6 +291,16 @@ window.IVC = window.IVC || {};
           const wet = connected.has(i + ',' + j);
           paintPipe(g, cx + cell / 2, cy + cell / 2, m, wet);
         }
+        if (D === 0 && idleT > 6 && !solved) {          // easy mode: after a pause, the next wrong pipe glows
+          const wrong = c => { const m = c.m, sym = m === (N | S) || m === (E | W); return sym ? c.rot % 2 !== 0 : c.rot !== 0; };
+          const hp = pathCells.find(q => wrong(grid[q[1]][q[0]]));
+          if (hp) {
+            const hx = x0 + hp[0] * (cell + gap), hy = y0 + hp[1] * (cell + gap);
+            g.strokeStyle = 'rgba(240,201,106,' + (0.5 + Math.sin(t * 6) * 0.4) + ')'; g.lineWidth = 3;
+            rr(g, hx - 2, hy - 2, cell + 4, cell + 4, 9); g.stroke();
+            text(g, 'TRY THIS ONE', hx + cell / 2, hy - 6, 9, '#f0c96a', 'center', '700');
+          }
+        }
         if (flash > 0) {
           g.fillStyle = `rgba(240,201,106,${flash * 0.35})`;
           g.fillRect(0, 0, CW, CH);
@@ -290,12 +315,12 @@ window.IVC = window.IVC || {};
   /* ═════════════ 3. WEIGHT OF TRADE ═════════════ */
   function WeightGame() {
     const WTS = [1, 2, 4, 8, 16, 32, 64];
-    let target = 0, picked = [], rounds = 0, totalRounds = 6, start = 0, running = false, done = false, t = 0, msg = '', msgT = 0;
+    let target = 0, picked = [], rounds = 0, totalRounds = [5, 6, 8][diffIdx()], start = 0, running = false, done = false, t = 0, msg = '', msgT = 0;
     const bw = 74, bh = 60, gap = 14;
     const x0 = (CW - (WTS.length * bw + (WTS.length - 1) * gap)) / 2;
     const y0 = 366;
     function newRound() {
-      target = 3 + Math.floor(Math.random() * 120);
+      { const lo = [3, 3, 24][diffIdx()], hi = [40, 122, 127][diffIdx()]; target = lo + Math.floor(Math.random() * (hi - lo + 1)); }
       picked = []; msg = ''; msgT = 0;
       IVC.Games.setScore('ROUND ' + (rounds + 1) + '/' + totalRounds + (running ? ' · ' + fmtTime(performance.now() - start) : ''));
     }
@@ -324,6 +349,7 @@ window.IVC = window.IVC || {};
           } else if (s > target) {
             IVC.Audio.play('error');
             msg = 'TOO HEAVY'; msgT = 0.9;
+            if (diffIdx() === 2) { start -= 1500; msg = 'TOO HEAVY · +1.5 s'; }
           }
           IVC.Games.setScore('ROUND ' + Math.min(totalRounds, rounds + 1) + '/' + totalRounds + ' · ' + fmtTime(running ? performance.now() - start : 0));
           return;
@@ -383,6 +409,7 @@ window.IVC = window.IVC || {};
         text(g, target + ' mana', cx - 170, 118, 26, '#f0c96a', 'center', '800');
         text(g, 'YOUR WEIGHTS', cx + 170, 92, 12, '#c9b68e', 'center', '600');
         text(g, s + ' mana', cx + 170, 118, 26, s === target ? '#58c9b5' : '#f2e4c6', 'center', '800');
+        if (diffIdx() === 0 && s < target) text(g, 'needs ' + (target - s) + ' more', cx + 170, 142, 12, '#8fd0cd', 'center', '600');
 
         // weight tiles
         for (let i = 0; i < WTS.length; i++) {
@@ -403,7 +430,7 @@ window.IVC = window.IVC || {};
         if (done) {
           g.fillStyle = 'rgba(10,16,24,.8)';
           rr(g, 180, 300, 360, 90, 14); g.fill();
-          text(g, 'ALL SIX BALANCED', CW / 2, 340, 22, '#f0c96a', 'center', '800');
+          text(g, 'ALL ' + totalRounds + ' BALANCED', CW / 2, 340, 22, '#f0c96a', 'center', '800');
           text(g, fmtTime(performance.now() - start) + ' · tap to restart', CW / 2, 366, 13, '#c9b68e', 'center');
         }
       },
@@ -417,9 +444,10 @@ window.IVC = window.IVC || {};
   /* ═════════════ 4. LOTHAL SAIL ═════════════ */
   function LothalSail() {
     let boat, rocks, cargo, t, spawn, speed, lives, score, over, inv, started, dock;
+    const DL = diffIdx(), LV = [4, 3, 2][DL], SP0 = [78, 92, 108][DL], ROCKP = [0.5, 0.66, 0.78][DL], SPMIN = [0.46, 0.34, 0.27][DL], SPG = [1.8, 2.2, 2.8][DL];
     function reset() {
       boat = { x: CW / 2, y: 380, tx: CW / 2, w: 34 };
-      rocks = []; cargo = []; t = 0; spawn = 0; speed = 92; lives = 3; score = 0;
+      rocks = []; cargo = []; t = 0; spawn = 0; speed = SP0; lives = LV; score = 0;
       over = false; inv = 0; started = false; dock = 0;
       IVC.Games.setScore('CARGO 0');
     }
@@ -431,13 +459,13 @@ window.IVC = window.IVC || {};
       if (over) return;
       if (!started) return;
       if (inv > 0) inv -= dt;
-      speed = 92 + score * 2.2;
+      speed = SP0 + score * SPG;
       boat.x += (boat.tx - boat.x) * Math.min(1, dt * 7);
       spawn -= dt;
       if (spawn <= 0) {
-        spawn = Math.max(0.34, 0.85 - score * 0.012);
+        spawn = Math.max(SPMIN, 0.85 - score * 0.012);
         const lane = 78 + Math.random() * (CW - 156);
-        if (Math.random() < 0.66) rocks.push({ x: lane, y: -40, w: 26 + Math.random() * 18, h: 22 + Math.random() * 14, rot: Math.random() * 6 });
+        if (Math.random() < ROCKP) rocks.push({ x: lane, y: -40, w: 26 + Math.random() * 18, h: 22 + Math.random() * 14, rot: Math.random() * 6 });
         else cargo.push({ x: lane, y: -40, kind: Math.random() < 0.6 ? 'bead' : 'pot' });
       }
       rocks.forEach(r => r.y += speed * dt);
@@ -600,8 +628,8 @@ window.IVC = window.IVC || {};
       { id: 'trowel', ico: '🔧', name: 'Trowel', key: '2', max: Infinity, hint: '1 square · safe near finds' },
       { id: 'brush', ico: '🖌', name: 'Brush', key: '3', max: Infinity, hint: 'clean + record an exposed find' },
       { id: 'sieve', ico: '🧺', name: 'Sieve', key: '4', max: Infinity, hint: 'sparkles show finds within 2 squares' },
-      { id: 'gpr', ico: '📡', name: 'GPR', key: '5', max: 4, hint: 'ground radar · reveals the buried plan' },
-      { id: 'jcb', ico: '🚜', name: 'JCB', key: '6', max: 3, hint: '3×3, two layers · shatters finds' }
+      { id: 'gpr', ico: '📡', name: 'GPR', key: '5', max: [6, 4, 2][diffIdx()], hint: 'ground radar · reveals the buried plan' },
+      { id: 'jcb', ico: '🚜', name: 'JCB', key: '6', max: [4, 3, 2][diffIdx()], hint: '3×3, two layers · shatters finds' }
     ];
     const ARTS = {};
     FINDS.forEach(f => { ARTS[f.art] = PX.artefact(f.art, 64); });
@@ -689,7 +717,7 @@ window.IVC = window.IVC || {};
       for (let i = 0; i < layers && cell.depth < 2; i++) {
         const f = cell.find;
         if (f && !f.done && cell.depth >= 1) {
-          if (mode === 'smash' || (mode === 'risky' && Math.random() < 0.55)) breakFind(cell);
+          if (mode === 'smash' || (mode === 'risky' && Math.random() < [0.3, 0.55, 0.75][diffIdx()])) breakFind(cell);
           else { if (!f.seen) { f.seen = true; IVC.Audio.play('ping'); } break; }
         }
         cell.depth++; changed = true;
@@ -1038,6 +1066,7 @@ window.IVC = window.IVC || {};
     ];
     const PU = { wide: { col: '#e0714f', name: 'CARNELIAN · WIDE CART', t: 11 }, axe: { col: '#d8a94a', name: 'COPPER AXE · SMASH THROUGH', t: 7 }, life: { col: '#58c9b5', name: 'SEAL · EXTRA LIFE', t: 0 } };
     const CELLW = 64, CELLH = 56, OX = 40, OY = 64;
+    const PD = diffIdx(), LIVES0 = [4, 3, 2][PD], SPD = [0.88, 1, 1.18][PD], PW = [112, 96, 82][PD], DROP = [0.3, 0.2, 0.12][PD];
     let pots = [], ball, paddle, shards = [], dust = [], drops = [], texts = [];
     let level = 0, score = 0, lives = 3, combo = 1, state = 'ready', shake = 0, flashFact = '', factT = 0;
     let wideT = 0, axeT = 0, seen = {}, t = 0, hits = 0, broke = 0;
@@ -1059,15 +1088,15 @@ window.IVC = window.IVC || {};
       state = 'ready';
     }
     function reset() {
-      level = 0; score = 0; lives = 3; combo = 1; shards = []; dust = []; drops = []; texts = []; seen = {}; wideT = 0; axeT = 0; hits = 0; broke = 0;
-      paddle = { x: 360, y: 452, w: 96, h: 12 };
+      level = 0; score = 0; lives = LIVES0; combo = 1; shards = []; dust = []; drops = []; texts = []; seen = {}; wideT = 0; axeT = 0; hits = 0; broke = 0;
+      paddle = { x: 360, y: 452, w: PW, h: 12 };
       target = 360;
       build(0); resetBall(); updateScore();
     }
     function updateScore() {
       IVC.Games.setScore('SCORE ' + score + ' · LEVEL ' + (level + 1) + '/' + LEVELS.length + ' · ' + '♥'.repeat(Math.max(0, lives)));
     }
-    function speed() { return Math.min(520, 330 + level * 40 + hits * 1.2); }
+    function speed() { return Math.min(540 * SPD, (330 + level * 40 + hits * 1.2) * SPD); }
     function launch() {
       if (state !== 'ready') return;
       state = 'play';
@@ -1090,7 +1119,7 @@ window.IVC = window.IVC || {};
       for (let i = 0; i < 8; i++) dust.push({ x: p.x, y: p.y + p.h / 3, vx: (Math.random() - 0.5) * 90, vy: -20 - Math.random() * 50, r: 4 + Math.random() * 7, a: 0.5 });
       texts.push({ x: p.x, y: p.y - 8, s: '+' + ty.pts * (combo - 1 > 0 ? combo - 1 : 1), a: 1 });
       if (!seen[p.k]) { seen[p.k] = 1; say(ty.name.toUpperCase() + ' — ' + ty.fact); }
-      if (Math.random() < 0.2) {
+      if (Math.random() < DROP) {
         const kinds = ['wide', 'wide', 'axe', 'axe', 'life'];
         drops.push({ x: p.x, y: p.y, kind: kinds[Math.floor(Math.random() * kinds.length)], t: 0 });
       }
@@ -1148,7 +1177,7 @@ window.IVC = window.IVC || {};
     function tick(dt) {
       t += dt;
       paddle.x += (Math.max(paddle.w / 2, Math.min(720 - paddle.w / 2, target)) - paddle.x) * Math.min(1, dt * 22);
-      const wantW = wideT > 0 ? 150 : 96;
+      const wantW = wideT > 0 ? PW * 1.55 : PW;
       paddle.w += (wantW - paddle.w) * Math.min(1, dt * 8);
       if (wideT > 0) wideT -= dt;
       if (axeT > 0) axeT -= dt;
@@ -1316,42 +1345,42 @@ window.IVC = window.IVC || {};
   /* ═════════════ LIST + CARDS ═════════════ */
   const GAMES = [
     {
-      id: 'seal', title: 'Seal Match', tag: 'MEMORY · 2 MIN',
+      id: 'seal', title: 'Seal Match', diffNote: ['4 pairs · cards stay face-up for 3 s', '6 pairs · a short 1.5 s peek', '8 pairs on a 4×4 board · no peek'], tag: 'MEMORY · 2 MIN',
       blurb: 'Six seal motifs, twelve cards. The Indus put animals on their seals — match the pairs before the archaeologist does.',
       help: 'Tap two cards. Matching seals stay face-up. Fewest moves wins.',
       fact: 'The one-horned “unicorn” appears on roughly 60–65% of Indus seals. It is probably a stylised bovid seen in strict profile.',
       make: SealMatch
     },
     {
-      id: 'drain', title: 'Drain Logic', tag: 'PUZZLE · 5×5',
+      id: 'drain', title: 'Drain Logic', diffNote: ['4×4 grid · a hint glows after 6 s idle', '5×5 grid', '6×6 grid · tight pipes'], tag: 'PUZZLE · 5×5',
       blurb: 'Rotate stone channels until water runs from the source to the outlet. Mohenjo-daro had covered drains under its streets.',
       help: 'Tap a tile to rotate it 90°. Water fills any channel connected to the source.',
       fact: 'Mohenjo-daro’s drains ran beneath the streets with inspection holes, on gradients calculated to keep water moving.',
       make: DrainLogic
     },
     {
-      id: 'weights', title: 'Weight of Trade', tag: 'NUMBERS · 6 ROUNDS',
+      id: 'weights', title: 'Weight of Trade', diffNote: ['5 rounds · small loads · shows what is missing', '6 rounds', '8 rounds · heavy loads · +1.5 s per overload'], tag: 'NUMBERS · 6 ROUNDS',
       blurb: 'Balance the merchant’s goods using the Indus binary weight series. Six rounds, one stopwatch.',
       help: 'Tap weights to add them. Match the target exactly. Each weight can be used once per round.',
       fact: 'Indus weights follow 1, 2, 4, 8, 16, 32, 64, with a base unit of about 13.6 g — the same from Gujarat to Afghanistan.',
       make: WeightGame
     },
     {
-      id: 'lothal', title: 'Lothal Sail', tag: 'ARCADE · ENDLESS',
+      id: 'lothal', title: 'Lothal Sail', diffNote: ['4 hulls · a calm river', '3 hulls', '2 hulls · a fast current'], tag: 'ARCADE · ENDLESS',
       blurb: 'Take a cargo boat out of Lothal’s dockyard. Dodge rocks, gather carnelian and pots, keep the hull in one piece.',
       help: 'Drag on the canvas or use ← → / A D. Beads are worth 2, pots 1. Three hulls.',
       fact: 'Lothal’s basin is usually read as a dockyard, linked to the Sabarmati by a channel. Its workshops exported carnelian beads to Mesopotamia.',
       make: LothalSail
     },
     {
-      id: 'dig', title: 'ASI Excavation', tag: 'DIG · 6 TOOLS · 112 SQUARES',
+      id: 'dig', title: 'ASI Excavation', diffNote: ['6 radar · 4 JCB · sturdy finds', '4 radar · 3 JCB', '2 radar · 2 JCB · fragile finds'], tag: 'DIG · 6 TOOLS · 112 SQUARES',
       blurb: 'A whole city lies buried under this mound. Dig it out with shovel, trowel, brush, sieve, ground radar and a JCB — but a careless bucket shatters what the Harappans left behind.',
       help: 'Pick a tool below the trench (keys 1–6) and tap or drag. Shovel: fast 2×2 but may crack finds. Trowel: slow and safe. Brush: record a find once it shows. Sieve: sparkles reveal nearby finds. GPR (4 charges): ghost-plan of buried walls. JCB (3 charges): clears 3×3 instantly and shatters finds. Uncover every structure to unlock Rakhigarhi.',
       fact: 'By 2020 only about five per cent of Rakhigarhi had been excavated. The largest-known Harappan site is also one of the least understood.',
       make: DigSite
     },
     {
-      id: 'pots', title: 'Pot Smash', tag: 'ARCADE · 3 LEVELS · SFX',
+      id: 'pots', title: 'Pot Smash', diffNote: ['4 lives · wide cart · slow stone · more gifts', '3 lives', '2 lives · narrow cart · fast stone · few gifts'], tag: 'ARCADE · 3 LEVELS · SFX',
       blurb: 'The potter’s kiln is loaded with Harappan vessels. Bounce a river-stone off your bullock cart and smash storage jars, lidded urns, dish-on-stands and painted vases — then learn what each one was for.',
       help: 'Move the mouse, drag, or use ← → to slide the cart. Tap or press Space to launch the stone. Big jars and urns need two hits (they crack first). Catch falling gifts: carnelian widens the cart, the copper axe smashes straight through, a seal gives a life. Chain hits without touching the cart for a combo.',
       fact: 'Harappan potters used a fast wheel and updraught kilns. Black-on-red painted pottery, dish-on-stands and pointed goblets are among the most characteristic finds at Indus sites.',
@@ -1463,7 +1492,109 @@ window.IVC = window.IVC || {};
   }
 
   /* ═════════════ STAGE ═════════════ */
-  function open(id) {
+  let paused = false, started = false, startChips = [], tex = null;
+
+  // one shared surface texture: clay grain, a warm vignette and gilded corner brackets
+  function texture() {
+    if (tex) return tex;
+    tex = canvas(CW, CH);
+    const g = tex.getContext('2d'), id = g.createImageData(CW, CH), d = id.data;
+    let sd = 1234567;
+    for (let i = 0; i < d.length; i += 4) {
+      sd = (sd * 1664525 + 1013904223) >>> 0;
+      const r = sd / 4294967296;
+      if (r < 0.28) { const dark = r < 0.14; d[i] = d[i + 1] = d[i + 2] = dark ? 0 : 255; d[i + 3] = dark ? 15 : 10; }
+    }
+    g.putImageData(id, 0, 0);
+    const vg = g.createRadialGradient(CW / 2, CH / 2, CH * 0.42, CW / 2, CH / 2, CW * 0.62);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,3,0,.42)');
+    g.fillStyle = vg; g.fillRect(0, 0, CW, CH);
+    g.strokeStyle = 'rgba(240,201,106,.42)'; g.lineWidth = 2;
+    const L = 18;
+    [[8, 8, 1, 1], [CW - 8, 8, -1, 1], [8, CH - 8, 1, -1], [CW - 8, CH - 8, -1, -1]].forEach(c => {
+      g.beginPath(); g.moveTo(c[0], c[1] + c[3] * L); g.lineTo(c[0], c[1]); g.lineTo(c[0] + c[2] * L, c[1]); g.stroke();
+    });
+    return tex;
+  }
+
+  function wrapLines(g, str, x, y, maxW, lh, maxLines) {
+    const words = String(str).split(' '); let line = '', yy = y, n = 0;
+    for (let i = 0; i < words.length; i++) {
+      const test = line + words[i] + ' ';
+      if (g.measureText(test).width > maxW && line) { g.fillText(line.trim(), x, yy); yy += lh; line = words[i] + ' '; if (++n >= maxLines) return; }
+      else line = test;
+    }
+    g.fillText(line.trim(), x, yy);
+  }
+  const bestText = (id, v) => id === 'weights' ? fmtTime(v) : String(v);
+
+  function drawStart(g, gm) {
+    g.fillStyle = 'rgba(8,5,3,.8)'; g.fillRect(0, 0, CW, CH);
+    const x = 110, y = 62, w = 500, h = 356;
+    g.fillStyle = '#1b120c'; rr(g, x, y, w, h, 14); g.fill();
+    g.strokeStyle = 'rgba(240,201,106,.55)'; g.lineWidth = 2; g.stroke();
+    g.setLineDash([6, 5]); g.strokeStyle = 'rgba(240,201,106,.22)'; g.lineWidth = 1; rr(g, x + 8, y + 8, w - 16, h - 16, 10); g.stroke(); g.setLineDash([]);
+    text(g, gm.tag, CW / 2, y + 38, 11, '#8fd0cd', 'center', '700');
+    text(g, gm.title.toUpperCase(), CW / 2, y + 78, 30, '#f2e4c6', 'center', '800');
+    g.font = '500 13px "Outfit", system-ui, sans-serif'; g.fillStyle = '#c9b68e'; g.textAlign = 'center';
+    wrapLines(g, gm.blurb, CW / 2, y + 108, w - 70, 18, 4);
+    g.textAlign = 'start';
+    const labels = ['EASY', 'NORMAL', 'HARD'], cw2 = 112, ch2 = 34, gx = 14, x0 = CW / 2 - (3 * cw2 + 2 * gx) / 2, cy = y + 200, cur = diffIdx();
+    startChips = [];
+    text(g, 'DIFFICULTY', CW / 2, cy - 10, 10, '#8fa3b8', 'center', '700');
+    labels.forEach((l, i) => {
+      const cx = x0 + i * (cw2 + gx), on = i === cur;
+      g.fillStyle = on ? '#c0623e' : 'rgba(255,255,255,.06)'; rr(g, cx, cy, cw2, ch2, 6); g.fill();
+      g.strokeStyle = on ? '#f0c96a' : 'rgba(255,255,255,.2)'; g.lineWidth = on ? 2 : 1; g.stroke();
+      text(g, l, cx + cw2 / 2, cy + 22, 12, on ? '#fff6e2' : '#c9b68e', 'center', '700');
+      startChips.push({ d: i, x: cx, y: cy, w: cw2, h: ch2 });
+    });
+    if (gm.diffNote) text(g, gm.diffNote[cur], CW / 2, cy + 62, 12, '#8fd0cd', 'center', '600');
+    const best = bestOf(gm.id);
+    text(g, best ? 'BEST (' + labels[cur] + ')  ' + bestText(gm.id, best.value) : 'NO ' + labels[cur] + ' BEST YET', CW / 2, cy + 92, 12, '#f0c96a', 'center', '700');
+    const pulse = 0.65 + Math.sin(performance.now() / 280) * 0.35;
+    g.globalAlpha = pulse; text(g, 'TAP OR PRESS SPACE TO START', CW / 2, y + h - 36, 15, '#fff6e2', 'center', '800'); g.globalAlpha = 1;
+    text(g, 'P  pause · R  restart', CW / 2, y + h - 16, 10, '#8fa3b8', 'center', '500');
+  }
+  function drawPaused(g) {
+    g.fillStyle = 'rgba(8,5,3,.72)'; g.fillRect(0, 0, CW, CH);
+    text(g, 'PAUSED', CW / 2, CH / 2 - 6, 40, '#f0c96a', 'center', '800');
+    text(g, 'tap or press P to resume', CW / 2, CH / 2 + 28, 14, '#c9b68e', 'center', '600');
+  }
+
+  function syncTools() {
+    const bar = document.getElementById('gameTools');
+    if (!bar) return;
+    bar.querySelectorAll('.gt-diff button').forEach(b => b.classList.toggle('on', +b.dataset.d === diffIdx()));
+    const pb = document.getElementById('gtPause');
+    if (pb) { pb.textContent = paused ? '▶ Resume' : '❚❚ Pause'; pb.disabled = !started; }
+    const sb = document.getElementById('gtSound');
+    if (sb) sb.textContent = IVC.Settings.get('sfx') ? '🔊' : '🔇';
+  }
+  function buildTools() {
+    const stage = document.getElementById('gameStage');
+    if (!stage) return;
+    let bar = document.getElementById('gameTools');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'gameTools'; bar.className = 'game-tools';
+      bar.innerHTML = '<div class="gt-diff" role="group" aria-label="Difficulty"><span>Difficulty</span><button type="button" data-d="0">Easy</button><button type="button" data-d="1">Normal</button><button type="button" data-d="2">Hard</button></div>' +
+        '<div class="gt-btns"><button type="button" id="gtPause">❚❚ Pause</button><button type="button" id="gtSound" aria-label="Sound on or off">🔊</button><button type="button" id="gtFull" aria-label="Full screen">⛶</button></div>';
+      stage.insertBefore(bar, stage.querySelector('.game-body'));
+      bar.querySelectorAll('.gt-diff button').forEach(b => b.onclick = () => { if (+b.dataset.d !== diffIdx()) setDiff(+b.dataset.d); });
+      document.getElementById('gtPause').onclick = () => togglePause();
+      document.getElementById('gtSound').onclick = () => { IVC.Settings.set('sfx', !IVC.Settings.get('sfx')); syncTools(); };
+      document.getElementById('gtFull').onclick = () => {
+        const w = document.getElementById('gameCanvasWrap');
+        if (document.fullscreenElement) document.exitFullscreen(); else if (w && w.requestFullscreen) w.requestFullscreen();
+      };
+    }
+    syncTools();
+  }
+  function setDiff(d) { IVC.Settings.set('gameDifficulty', d); if (activeId) open(activeId); }
+  function startGame() { if (started) return; started = true; paused = false; IVC.Audio.play('page'); syncTools(); }
+  function togglePause() { if (!current || !started) return; paused = !paused; IVC.Audio.play('tap'); syncTools(); }
+
+  function open(id, opts) {
     const gm = GAMES.find(x => x.id === id);
     if (!gm) return;
     activeId = id;
@@ -1486,10 +1617,13 @@ window.IVC = window.IVC || {};
     if (current && current.destroy) current.destroy();
     current = gm.make();
     current.__gm = gm;
+    paused = false;
+    started = !!((opts && opts.skipStart) || !IVC.Settings.get('gameIntro'));
+    buildTools();
     last = performance.now();
     if (!raf) raf = requestAnimationFrame(loop);
     IVC.Audio.play('page');
-    if (window.innerWidth < 900) stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (window.innerWidth < 900 && !(opts && opts.skipStart)) stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function close() {
@@ -1510,12 +1644,14 @@ window.IVC = window.IVC || {};
     if (!current) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
-    current.tick(dt);
+    if (started && !paused) current.tick(dt);
     const cv = document.getElementById('gameCanvas');
     if (!cv) return;
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     current.paint(g);
+    g.drawImage(texture(), 0, 0);
+    if (!started) drawStart(g, current.__gm); else if (paused) drawPaused(g);
     raf = requestAnimationFrame(loop);
   }
 
@@ -1525,17 +1661,27 @@ window.IVC = window.IVC || {};
     return { x: (e.clientX - r.left) / r.width * CW, y: (e.clientY - r.top) / r.height * CH };
   }
 
+  function autoPause() {
+    if (current && started && !paused && IVC.Settings.get('gameAutoPause')) { paused = true; syncTools(); }
+  }
+
   function setup() {
     const cv = document.getElementById('gameCanvas');
     if (!cv) return;
     cv.addEventListener('pointerdown', e => {
       if (!current) return;
       const p = cvPoint(e);
-      if (current.tap) current.tap(p.x, p.y);
       IVC.Audio.unlock();
+      if (!started) {
+        const chip = startChips.find(c => p.x > c.x && p.x < c.x + c.w && p.y > c.y && p.y < c.y + c.h);
+        if (chip) { if (chip.d !== diffIdx()) setDiff(chip.d); return; }
+        startGame(); return;
+      }
+      if (paused) { togglePause(); return; }
+      if (current.tap) current.tap(p.x, p.y);
     });
     cv.addEventListener('pointermove', e => {
-      if (!current) return;
+      if (!current || !started || paused) return;
       const p = cvPoint(e);
       if (current.hover) current.hover(p.x, p.y);
       if (current.move && (e.buttons || e.pointerType === 'touch')) current.move(p.x, p.y);
@@ -1545,18 +1691,24 @@ window.IVC = window.IVC || {};
     cv.addEventListener('pointercancel', release);
     cv.addEventListener('pointerleave', release);
     window.addEventListener('keydown', e => {
-      if (!current || !current.key) return;
+      if (!current) return;
+      const k = e.key.toLowerCase();
       if (activeId === 'pots' && (e.key === ' ' || e.key.indexOf('Arrow') === 0)) e.preventDefault();
-      current.key(e.key.toLowerCase());
+      if (!started) { if (k === ' ' || k === 'enter') { e.preventDefault(); startGame(); } return; }
+      if (k === 'p' || k === 'escape') { togglePause(); return; }
+      if (paused) { if (k === ' ' || k === 'enter') { e.preventDefault(); togglePause(); } return; }
+      if (current.key) current.key(k);
     });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+    window.addEventListener('blur', autoPause);
     const back = document.getElementById('gameBack');
     if (back) back.onclick = () => close();
     const re = document.getElementById('gameRestart');
-    if (re) re.onclick = () => { if (activeId) open(activeId); };
+    if (re) re.onclick = () => { if (activeId) open(activeId, { skipStart: true }); };
   }
 
   IVC.Games = {
-    GAMES, renderList, open, close, setup, preview,
+    GAMES, renderList, open, close, setup, preview, diff: diffIdx,
     setScore(txt) { const el = document.getElementById('gameScore'); if (el) el.textContent = txt; },
     get active() { return activeId; }
   };

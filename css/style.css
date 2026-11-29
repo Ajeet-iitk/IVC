@@ -2093,3 +2093,25 @@ body.reduce-motion .t-flame .f,body.reduce-motion .t-ember,body.reduce-motion .t
 .char-voice{position:absolute;top:4px;right:4px;width:26px;height:26px;display:grid;place-items:center;font-size:.8rem;border-radius:2px;background:color-mix(in srgb,var(--clay) 35%,var(--panel));box-shadow:0 1px 0 var(--line)}
 .char-voice:hover{background:var(--brick-a);color:#fff6e2}
 @media (max-width:700px){.char-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ═══ GAMES: settings bar, textured clay stage, tablet cards ═══ */
+.game-tools{max-width:var(--maxw);margin:0 auto 12px;padding:0 24px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.gt-diff{display:flex;align-items:center;gap:6px}
+.gt-diff span{font-family:var(--f-pixel);font-size:.5rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin-right:4px}
+.gt-diff button,.gt-btns button{padding:8px 13px;font-size:.78rem;font-weight:700;border-radius:2px;border:2px dashed color-mix(in srgb,var(--brick-a) 50%,transparent);background:transparent;transition:.18s;min-height:38px}
+.gt-diff button.on{background:var(--brick-a);color:#fff6e2;border-style:solid}
+.gt-diff button:hover:not(.on),.gt-btns button:hover:not(:disabled){background:color-mix(in srgb,var(--brick-a) 16%,transparent)}
+.gt-btns{display:flex;gap:6px}
+.gt-btns button:disabled{opacity:.4;cursor:not-allowed}
+@media (max-width:640px){.game-tools{padding:0 10px}.gt-diff span{display:none}.gt-diff button,.gt-btns button{padding:7px 10px;font-size:.72rem}}
+.game-canvas-wrap{background:#121a28;border:0;border-radius:2px;
+  box-shadow:0 0 0 3px var(--line),0 0 0 7px color-mix(in srgb,var(--brick-a) 50%,transparent),10px 12px 0 var(--hard)}
+.game-canvas-wrap:fullscreen{display:grid;place-items:center;background:#08050a;box-shadow:none}
+.game-canvas-wrap:fullscreen #gameCanvas{max-height:100vh;width:auto;max-width:100vw;aspect-ratio:3/2}
+.game-card{border:0;border-radius:0;position:relative;background:repeating-linear-gradient(0deg,transparent 0 28px,color-mix(in srgb,var(--clay) 14%,transparent) 28px 29px),var(--panel);
+  clip-path:polygon(0 12px,12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px));transition:transform .25s cubic-bezier(.2,.8,.3,1);box-shadow:none}
+.game-card::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--brick-course);background-size:34px 100%,100% 100%;z-index:2}
+.game-card:hover{transform:translateY(-5px) rotate(-.4deg);box-shadow:none}
+.game-card canvas{margin-top:9px;border-bottom:3px solid color-mix(in srgb,var(--brick-a) 55%,transparent)}
+[data-theme="night"] .game-card{background:#0f1829}
+.game-side{border-radius:2px;position:relative}

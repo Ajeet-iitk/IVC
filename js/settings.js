@@ -36,7 +36,11 @@ window.IVC = window.IVC || {};
     fastTravel: true,
     syncUI: false,
     cameraView: 'tilt',
-    stamps: true,
+    sealStamps: false,
+    stampSize: 'medium',
+    stampLife: 4,
+    stampSound: true,
+    stampMotif: 'random',
     companion: true,
     companionKind: 'dog'
   };

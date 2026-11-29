@@ -153,6 +153,7 @@ window.IVC = window.IVC || {};
     set_group_look: { en: 'LOOK & FEEL', hi: 'रूप-रंग', hing: 'LOOK & FEEL' },
     set_group_world: { en: 'THE WORLD', hi: 'दुनिया', hing: 'THE WORLD' },
     set_group_audio: { en: 'SOUND', hi: 'आवाज़', hing: 'SOUND' },
+    set_group_stamps: { en: 'SEAL STAMPS', hi: 'मुहर छापें', hing: 'SEAL STAMPS' },
     set_group_games: { en: 'GAMES', hi: 'खेल', hing: 'GAMES' },
     set_group_access: { en: 'ACCESSIBILITY', hi: 'सुगम्यता', hing: 'ACCESSIBILITY' },
     set_group_data: { en: 'PROGRESS', hi: 'प्रगति', hing: 'PROGRESS' },
