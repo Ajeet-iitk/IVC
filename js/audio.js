@@ -314,6 +314,7 @@ window.IVC = window.IVC || {};
     brush: () => noiseHit(0.16, 3200, 1.2, 0.05),
     sieve: () => { noiseHit(0.1, 1800, 1.4, 0.06); setTimeout(() => noiseHit(0.1, 2100, 1.4, 0.05), 90); },
     ping: () => bell(1200, 0.5, 0.07),
+    snore: () => { blip(96, 0.55, 'sawtooth', 0.035, 66); noiseHit(0.45, 260, 0.7, 0.025); },
     clay: () => { blip(190, 0.09, 'triangle', 0.13, 105); noiseHit(0.05, 1400, 1.2, 0.07); },
     crack: () => { noiseHit(0.09, 3600, 2, 0.10); blip(900, 0.05, 'square', 0.05, 500); setTimeout(() => noiseHit(0.05, 4200, 2, 0.06), 60); },
     shatter: () => { noiseHit(0.3, 2800, 0.9, 0.2); blip(150, 0.16, 'sawtooth', 0.08, 60); [0, 40, 85, 130, 190, 260].forEach(d => setTimeout(() => blip(1400 + Math.random() * 2400, 0.07, 'triangle', 0.06, 800), d)); },

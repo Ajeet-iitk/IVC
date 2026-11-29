@@ -20,6 +20,7 @@ window.IVC = window.IVC || {};
   let dust = [], hearts = [], gems = [];
   let gaitAmp = 2;
   let holes = [], soil = [];
+  let sleeping = false, houseEl = null, nextSnore = 3;
   let act = null, actCool = 4, wander = null;
   let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
@@ -84,7 +85,12 @@ window.IVC = window.IVC || {};
     task = { type: 'dig', stage: 'go', x: x, y: y, age: 0, dug: 0 }; act = null; wander = null;
     say('Digging!', 1);
   }
+  function houseDoor() {
+    const r = houseEl ? houseEl.getBoundingClientRect() : null;
+    return r ? { x: r.left + r.width * 0.5, y: r.bottom - 6 } : { x: 40, y: H - 30 };
+  }
   function taskTarget() {
+    if (task.type === 'home') return houseDoor();
     if (task.type === 'fetch') {
       if (task.stage === 'return') return { x: pointer.x || pet.tx, y: (pointer.y || pet.ty) + 20 };
       return { x: stick.tx, y: stick.ty };
@@ -221,6 +227,15 @@ window.IVC = window.IVC || {};
 
   function tick(dt) {
     if (!enabled()) return;
+    if (sleeping) {                                   // curled up inside the house: only the particles keep moving
+      nextSnore -= dt;
+      if (nextSnore <= 0) { nextSnore = 4 + Math.random() * 3; play('snore'); }
+      hearts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9; });
+      hearts = hearts.filter(p => p.a > 0);
+      holes.forEach(h => { if (h.done) h.t += dt; });
+      holes = holes.filter(h => !h.done || h.t < 9);
+      return;
+    }
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const scale = coarse ? 1.2 : 1.5;
     let targetX = pet.tx, targetY = pet.ty;
@@ -319,6 +334,12 @@ window.IVC = window.IVC || {};
           pet.pounce = 1;
           for (let i = 0; i < 6; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 14 });
         }
+      }
+    } else if (task && task.type === 'home') {
+      if (dist < 22) {                                // in through the door, and to sleep
+        task = null; sleeping = true; nextSnore = 2.5; resting = true; act = null; wander = null;
+        if (houseEl) { houseEl.classList.add('occupied'); houseEl.setAttribute('aria-pressed', 'true'); houseEl.title = 'Wake the puppy'; }
+        play('purr');
       }
     } else if (task && task.type === 'dig') {
       if (task.stage === 'go' && dist < 16) { task.stage = 'dig'; task.dug = 0; }
@@ -629,6 +650,7 @@ window.IVC = window.IVC || {};
       g.fillStyle = '#3a2614'; g.beginPath(); g.ellipse(h.x, h.y + 0.6, hr * 0.7, 1.6 + 1.6 * pr, 0, 0, 7); g.fill();
       g.globalAlpha = 1;
     });
+    if (!sleeping) {
     g.save();
     const spd = pet.speed || 0;
     gaitAmp = 1.4 + Math.min(2.6, spd / 260);
@@ -680,6 +702,7 @@ window.IVC = window.IVC || {};
       g.globalAlpha = 1;
     }
     g.restore();
+    }
 
     // flying / resting stick
     if (stick) {
@@ -750,6 +773,8 @@ window.IVC = window.IVC || {};
 
   function refresh() {
     makeCanvas();
+    if (houseEl) houseEl.style.display = enabled() ? '' : 'none';
+    if (!enabled() && sleeping) { sleeping = false; if (houseEl) houseEl.classList.remove('occupied'); }
     if (!enabled()) {
       if (g) g.clearRect(0, 0, W, H);
       if (cv) cv.style.display = 'none';
@@ -761,6 +786,39 @@ window.IVC = window.IVC || {};
       last = performance.now();
       raf = requestAnimationFrame(loop);
     }
+  }
+
+  function buildHouse() {
+    if (houseEl) return;
+    houseEl = document.createElement('button');
+    houseEl.id = 'pupHouse'; houseEl.type = 'button'; houseEl.className = 'pup-house';
+    houseEl.setAttribute('aria-pressed', 'false'); houseEl.setAttribute('aria-label', 'Puppy house'); houseEl.title = 'Puppy house: send the pup to sleep';
+    houseEl.innerHTML = '<svg viewBox="0 0 72 64" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<ellipse cx="36" cy="60" rx="30" ry="3.4" fill="rgba(40,20,8,.28)"/>' +
+      '<rect x="8" y="28" width="56" height="30" fill="#c9966b"/><rect x="8" y="28" width="56" height="4" fill="#dcae82"/><rect x="8" y="52" width="56" height="6" fill="#a9784f"/>' +
+      '<path d="M2 30 36 6 70 30z" fill="#b5623f"/><path d="M2 30 36 6 70 30h-5L36 11 7 30z" fill="#d9805a"/>' +
+      '<rect x="14" y="30" width="8" height="2" fill="#8f4a31"/><rect x="50" y="30" width="8" height="2" fill="#8f4a31"/>' +
+      '<path d="M26 58V42a10 10 0 0 1 20 0v16z" fill="#2a1810"/>' +
+      '<g class="pup-in"><ellipse cx="36" cy="52" rx="8" ry="5.5" fill="#c98a52"/><circle cx="36" cy="48" r="5" fill="#e3b27b"/><path d="M30 44l-2 7 5-2zM42 44l2 7-5-2z" fill="#9a6335"/><path d="M33 48h2.5M37.5 48H40" stroke="#2a1a10" stroke-width="1.2"/><rect x="35" y="50" width="2" height="1.6" fill="#2a1a10"/></g>' +
+      '<rect x="31" y="14" width="10" height="7" rx="1" fill="#f2e4c6"/><circle cx="36" cy="17.5" r="2" fill="#b5623f"/>' +
+      '<rect x="28" y="30" width="16" height="2" fill="#6d4a28"/>' +
+      '</svg><span class="zz z1">z</span><span class="zz z2">z</span><span class="zz z3">Z</span>';
+    document.body.appendChild(houseEl);
+    houseEl.addEventListener('click', e => {
+      e.stopPropagation();
+      if (!enabled()) return;
+      if (IVC.Audio) IVC.Audio.unlock();
+      if (sleeping) {                                  // wake up: bounce out of the door
+        sleeping = false; houseEl.classList.remove('occupied'); houseEl.setAttribute('aria-pressed', 'false'); houseEl.title = 'Puppy house: send the pup to sleep';
+        const d = houseDoor(); pet.x = d.x; pet.y = d.y; pet.vx = pet.vy = 0; pet.hop = 1; resting = false; pet.chasing = false;
+        say('Woof!', 1.4); play('yap');
+        for (let i = 0; i < 5; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 22, y: pet.y - 28, a: 1, vy: -18 - Math.random() * 10, vx: (Math.random() - 0.5) * 14 });
+      } else if (!task || task.type !== 'home') {      // off to bed
+        act = null; wander = null; stick = null; carrying = false; clearTimeout(pressTimer);
+        task = { type: 'home', stage: 'go', age: 0 };
+        say('Nap time!', 1.2); play('yip');
+      }
+    });
   }
 
   function init() {
@@ -792,6 +850,7 @@ window.IVC = window.IVC || {};
       b.addEventListener('click', () => throwStick(pointer.seen ? pointer.x : W / 2, pointer.seen ? pointer.y : H / 2, true));
       document.body.appendChild(b);
     }
+    buildHouse();
     hintOnce();
     document.addEventListener('touchstart', e => { if (e.touches[0]) onMove({ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY, pointerType: 'touch' }); }, { passive: true });
     if (IVC.Settings && IVC.Settings.onChange) IVC.Settings.onChange(() => refresh());
@@ -799,5 +858,5 @@ window.IVC = window.IVC || {};
   }
 
   IVC.PetArt = { draw: drawSprite, COL: COL };
-  IVC.Pet = { dbg: () => ({ x: Math.round(pet.x), y: Math.round(pet.y), task: task ? task.type + ':' + task.stage : null, holes: holes.length, soil: soil.length, en: enabled(), act: act ? act.type : null }), init, refresh, get element() { return cv; } };
+  IVC.Pet = { dbg: () => ({ sleeping: sleeping, x: Math.round(pet.x), y: Math.round(pet.y), task: task ? task.type + ':' + task.stage : null, holes: holes.length, soil: soil.length, en: enabled(), act: act ? act.type : null }), init, refresh, get element() { return cv; } };
 })(window.IVC);

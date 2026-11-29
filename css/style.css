@@ -1839,3 +1839,21 @@ body{
 /* sections get a soft clay wash so the texture reads as a surface, not noise */
 .section-wrap:nth-of-type(odd){background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--clay) 9%,transparent) 50%,transparent)}
 @media (max-width:640px){body{background-size:240px 240px,420px 420px,112px 56px,180px 180px,500px 500px,500px 500px,auto,auto,auto}}
+
+/* ═══ PUPPY HOUSE ═══ */
+.pup-house{position:fixed;left:14px;bottom:20px;z-index:440;width:76px;height:68px;padding:0;background:none;border:0;cursor:pointer;
+  filter:drop-shadow(3px 4px 0 var(--hard));transition:transform .2s cubic-bezier(.2,.9,.3,1.3)}
+.pup-house svg{width:100%;height:100%;display:block}
+.pup-house:hover{transform:translateY(-4px) rotate(-2deg)}
+.pup-house:active{transform:translateY(1px) scale(.96)}
+.pup-house .pup-in{opacity:0;transform:translateY(6px);transition:opacity .4s,transform .4s}
+.pup-house.occupied .pup-in{opacity:1;transform:none;animation:pupBreathe 2.6s ease-in-out infinite}
+@keyframes pupBreathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.06)}}
+.pup-house .zz{position:absolute;left:46px;top:10px;font-family:var(--f-pixel);font-size:9px;color:var(--ink);opacity:0;pointer-events:none}
+.pup-house.occupied .zz{animation:zzFloat 3.2s ease-in infinite}
+.pup-house.occupied .z2{animation-delay:1.05s}.pup-house.occupied .z3{animation-delay:2.1s;font-size:12px}
+@keyframes zzFloat{0%{opacity:0;transform:translate(0,0) scale(.7)}25%{opacity:.95}100%{opacity:0;transform:translate(14px,-36px) scale(1.25)}}
+.pup-house.occupied::after{content:"";position:absolute;left:26px;top:38px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,120,.55),transparent 70%);animation:haloPulse 3.4s ease-in-out infinite;pointer-events:none}
+body.in-city .pup-house,body.in-game .pup-house{display:none}
+@media (max-width:900px){.pup-house{bottom:calc(74px + env(safe-area-inset-bottom));left:10px;width:62px;height:56px}.pup-house .zz{left:38px}}
+body.reduce-motion .pup-house .pup-in,body.reduce-motion .pup-house .zz,body.reduce-motion .pup-house::after{animation:none}
