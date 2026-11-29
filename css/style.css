@@ -2229,3 +2229,12 @@ html.theming body,html.theming .topnav,html.theming .panel,html.theming .city-ca
   .minimap-wrap{transform:scale(.6);transform-origin:bottom right;bottom:6px}
   .action-btn{bottom:20px;right:130px}
 }
+
+/* ═══ DAY: the torches stay where they are, simply unlit (dark charred heads, no flame, no glow) ═══ */
+.torch{opacity:.96;visibility:visible;transition:opacity 1.2s ease}
+[data-theme="night"] .torch{opacity:1}
+.torch.idle{visibility:hidden}
+.torch:not(.lit) .t-head{background:
+  repeating-linear-gradient(176deg,#3b2411 0 3px,#150a05 3px 5px),
+  radial-gradient(circle at 50% 18%,#5a463a 0,#2c1e15 52%,#140a05 100%);background-blend-mode:multiply,normal}
+.torch:not(.lit) .t-glow{display:none}
