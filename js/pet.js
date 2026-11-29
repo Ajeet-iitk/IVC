@@ -18,6 +18,7 @@ window.IVC = window.IVC || {};
   };
   let pointer = { x: 0, y: 0, seen: false };
   let dust = [], hearts = [], gems = [];
+  let gaitAmp = 2;
   let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
 
@@ -194,32 +195,44 @@ window.IVC = window.IVC || {};
     const dx = targetX - pet.x, dy = targetY - pet.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > 700) {
+    if (dist > 900) {
       pet.x = targetX - 40; pet.y = targetY;
       pet.vx = 0; pet.vy = 0;
     }
 
-    // spring chase
-    const k = sprint ? 48 : dist > 240 ? 34 : 22;
-    const damp = 8.5;
-    pet.vx += dx * k * dt;
-    pet.vy += dy * k * dt;
-    pet.vx *= Math.exp(-damp * dt);
-    pet.vy *= Math.exp(-damp * dt);
-    const sp = Math.hypot(pet.vx, pet.vy);
-    const cap = sprint ? 1150 : 820;
-    if (sp > cap) { pet.vx = pet.vx / sp * cap; pet.vy = pet.vy / sp * cap; }
+    // ── natural chase: walk → trot → run, with reaction time, momentum and a soft arrival ──
+    const k0 = scale / 2.2;
+    if (!pet.chasing && dist > (task ? 18 : 44)) { pet.chasing = true; pet.react = sprint ? 0.03 : 0.16 + Math.random() * 0.1; }
+    if (pet.chasing && dist < 14) pet.chasing = false;
+    pet.react = Math.max(0, (pet.react || 0) - dt);
+    const gait = sprint ? 880 : dist > 380 ? 620 : dist > 160 ? 360 : 170;      // walk / trot / run
+    let want = (pet.chasing && !pet.react) ? Math.min(gait * k0, Math.max(0, dist - 12) * 3.6) : 0;
+    const ux = dist > 0.001 ? dx / dist : 0, uy = dist > 0.001 ? dy / dist : 0;
+    const dvx = ux * want - pet.vx, dvy = uy * want - pet.vy;
+    const dvl = Math.hypot(dvx, dvy);
+    const curSp = Math.hypot(pet.vx, pet.vy);
+    // paws grip better when slowing than when starting
+    const accel = (want > curSp ? (sprint ? 2600 : 760) : 1500) * k0;
+    const stepv = Math.min(dvl, accel * dt);
+    if (dvl > 0.0001) { pet.vx += dvx / dvl * stepv; pet.vy += dvy / dvl * stepv; }
     pet.x += pet.vx * dt;
     pet.y += pet.vy * dt;
 
     const speed = Math.hypot(pet.vx, pet.vy);
-    pet.moving = speed > 26;
-    if (Math.abs(pet.vx) > 12) pet.dir = pet.vx < 0 ? 'left' : 'right';
+    pet.speed = speed;
+    pet.moving = speed > 14;
+    // turn around only after a committed change of heading, then swing the sprite round
+    const wantDir = pet.vx < -22 ? 'left' : pet.vx > 22 ? 'right' : pet.dir;
+    if (wantDir !== pet.dir) { pet.turnT = (pet.turnT || 0) + dt; if (pet.turnT > 0.07) { pet.dir = wantDir; pet.turnT = 0; } }
+    else pet.turnT = 0;
+    pet.face = (pet.face === undefined ? 1 : pet.face);
+    pet.face += ((pet.dir === 'left' ? -1 : 1) - pet.face) * Math.min(1, dt * 15);
     if (pet.moving) {
-      pet.phase += dt * (5 + Math.min(10, speed / 55));
+      // stride is locked to distance travelled, so feet never skate
+      pet.phase += Math.min(15, speed * dt / (6.5 * scale) * 1.0) ;
       pet.idle = 0;
-      if (Math.random() < dt * 8) {
-        dust.push({ x: pet.x - (pet.dir === 'right' ? 10 : -10) * scale, y: pet.y - 1, a: 0.5, vx: (Math.random() - 0.5) * 8, vy: -6 - Math.random() * 6, r: 1 + Math.random() * 2 });
+      if (Math.random() < dt * (3 + speed / 70)) {
+        dust.push({ x: pet.x - (pet.dir === 'right' ? 10 : -10) * scale * 0.6, y: pet.y - 1, a: 0.4 + Math.min(0.3, speed / 1500), vx: (Math.random() - 0.5) * 8 - pet.vx * 0.05, vy: -6 - Math.random() * 6, r: 1 + Math.random() * 2 });
       }
     } else {
       pet.idle += dt;
@@ -313,7 +326,7 @@ window.IVC = window.IVC || {};
   }
 
   function tailWag(speed) {
-    return Math.sin(t * (speed ? 14 : 4)) * (speed ? 5 : 3);
+    return Math.sin(t * (speed ? 12 : 4.5)) * (speed ? 3.2 : 3) + (speed ? Math.min(3, (pet.speed || 0) / 260) : 0);
   }
 
   function drawShadow(x, y, w) {
@@ -333,7 +346,7 @@ window.IVC = window.IVC || {};
     px(-6, -5 + sit * 2, 11, 2, c.belly);
     // legs
     if (moving) {
-      const a = Math.sin(pet.phase * 1.7) * 2;
+      const a = Math.sin(pet.phase * 1.7) * gaitAmp;
       px(-7, -3, 2, 3 + a, c.dark);
       px(-3, -3, 2, 3 - a, c.dark);
       px(3, -3, 2, 3 - a, c.dark);
@@ -375,7 +388,7 @@ window.IVC = window.IVC || {};
     px(-5, -10 + sit * 2, 1.4, 6, c.dark); px(0, -10 + sit * 2, 1.4, 6, c.dark); px(5, -10 + sit * 2, 1.4, 6, c.dark);
     // legs
     if (moving) {
-      const a = Math.sin(pet.phase * 1.7) * 2;
+      const a = Math.sin(pet.phase * 1.7) * gaitAmp;
       px(-8, -3, 3, 3 + a, c.dark); px(-3, -3, 3, 3 - a, c.dark);
       px(4, -3, 3, 3 - a, c.dark); px(7, -3, 3, 3 + a, c.dark);
     } else {
@@ -408,7 +421,7 @@ window.IVC = window.IVC || {};
     px(-7, -9 + sit * 2, 13, 2, c.light);
     px(-5, -5 + sit * 2, 9, 2, c.belly);
     if (moving) {
-      const a = Math.sin(pet.phase * 1.7) * 1.8;
+      const a = Math.sin(pet.phase * 1.7) * gaitAmp * 0.9;
       px(-6, -3, 2, 3 + a, c.dark); px(-2, -3, 2, 3 - a, c.dark);
       px(3, -3, 2, 3 - a, c.dark); px(6, -3, 2, 3 + a, c.dark);
     } else {
@@ -458,7 +471,11 @@ window.IVC = window.IVC || {};
     const wag = tailWag(moving);
 
     g.save();
-    g.translate(pet.x, pet.y - hop);
+    const spd = pet.speed || 0;
+    gaitAmp = 1.4 + Math.min(2.6, spd / 260);
+    // bounce on every footfall (bigger when running), gentle breathing when still, lean into the run
+    const bob = moving ? Math.abs(Math.sin(pet.phase * 1.7)) * (0.7 + Math.min(1.8, spd / 380)) * s * 0.55 : Math.sin(t * 2.1) * 0.35;
+    g.translate(pet.x, pet.y - hop - bob);
 
     if (night) {
       const glow = g.createRadialGradient(0, -12, 4, 0, -12, 46);
@@ -469,7 +486,8 @@ window.IVC = window.IVC || {};
     }
 
     drawShadow(0, 0, 13 * s * 0.5);
-    g.scale(pet.dir === 'left' ? -s : s, s);
+    g.scale((pet.face === undefined ? 1 : pet.face) * s, s);
+    if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
     if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
     if (k === 'smilodon') drawSmilodon(c, moving, sit, wag);
     else if (k === 'cat') drawCat(c, moving, sit, wag);
