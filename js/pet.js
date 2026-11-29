@@ -584,7 +584,6 @@ window.IVC = window.IVC || {};
     if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
     if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
     if (lie > 0.02) g.scale(1, 1 - 0.3 * lie);
-    if (digging) { g.translate(-6, -4); g.rotate(0.34 + Math.sin(t * 30) * 0.05); g.translate(6, 4); }
     if (at === 'sniff') { g.translate(-6, -4); g.rotate(0.3 + Math.sin(t * 14) * 0.04); g.translate(6, 4); }
     if (at === 'shake') g.rotate(Math.sin(t * 46) * 0.17 * (1 - ac.t / ac.dur));
     if (at === 'yawn') { g.translate(-6, -4); g.rotate(-0.12 * Math.sin(Math.min(1, ac.t / 0.4) * Math.PI / 2)); g.translate(6, 4); }
@@ -671,6 +670,7 @@ window.IVC = window.IVC || {};
     if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
     if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
     if (lie > 0.02) g.scale(1, 1 - 0.3 * lie);
+    if (digging) { g.translate(-6, -4); g.rotate(0.34 + Math.sin(t * 30) * 0.05); g.translate(6, 4); }
     if (at === 'sniff') { g.translate(-6, -4); g.rotate(0.3 + Math.sin(t * 14) * 0.04); g.translate(6, 4); }
     if (at === 'shake') g.rotate(Math.sin(t * 46) * 0.17 * (1 - act.t / act.dur));
     if (at === 'yawn') { g.translate(-6, -4); g.rotate(-0.12 * Math.sin(Math.min(1, act.t / 0.4) * Math.PI / 2)); g.translate(6, 4); }
