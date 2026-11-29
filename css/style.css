@@ -1917,3 +1917,15 @@ body.reduce-motion .seal-stamp,body.reduce-motion .seal-stamp::after{animation:n
 @keyframes houseHello{0%,100%{transform:none}20%{transform:translateY(-8px) rotate(-5deg)}40%{transform:translateY(0) rotate(4deg)}60%{transform:translateY(-4px) rotate(-3deg)}}
 body.reduce-motion .pup-house{animation:none}
 @media (max-width:900px){.pup-house{height:70px}.pup-house svg{height:56px}}
+
+/* ═══ MOBILE: tidy navbar road, keep the fetch button and the puppy house apart ═══ */
+@media (max-width:900px){
+  .nav-cart{display:none}                                   /* the cart collided with the logo; the road alone is the scroll bar */
+  .nav-road{height:4px;bottom:0}
+  .nav-road::after{background:linear-gradient(90deg,rgba(255,226,170,.15),rgba(255,226,170,.85))}
+  .topnav{height:var(--nav-h);align-items:center}
+  .nav-links{top:var(--nav-h);max-height:calc(100vh - var(--nav-h) - 70px);overflow-y:auto}
+  /* fetch-stick button on the right, puppy house on the left, both above the bottom bar */
+  #petFarBtn{left:auto;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));width:44px;height:44px}
+  .pup-house{left:10px;bottom:calc(76px + env(safe-area-inset-bottom))}
+}
