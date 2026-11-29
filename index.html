@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#1b2436" />
+<title>Indus Reborn — A Pixel Journey Through the Indus Valley</title>
+<meta name="description" content="Walk through pixel reconstructions of five Indus cities — Harappa, Mohenjo-daro, Dholavira, Lothal and Rakhigarhi. Inspect artefacts, play five games, explore 29 mapped sites and uncover 35 historically accurate easter eggs." />
+<meta property="og:title" content="Indus Reborn — A Pixel Journey Through the Indus Valley" />
+<meta property="og:description" content="Five walkable Indus cities, 29 mapped sites, 35 hidden details, five games, a virtual museum and a decline-theory simulator." />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="assets/screenshots/home.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-lang="en">
+
+<!-- ░░ GRAIN / SCANLINE OVERLAYS ░░ -->
+<div class="grain" aria-hidden="true"></div>
+<div class="scanlines" aria-hidden="true"></div>
+
+<!-- ░░ TOP NAV ░░ -->
+<header class="topnav" id="topnav">
+  <a class="brand" href="#/home" aria-label="Indus Reborn home">
+    <span class="brand-seal" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="34" height="34" shape-rendering="crispEdges">
+        <rect width="32" height="32" rx="3" fill="#b4462f"/>
+        <rect x="2" y="2" width="28" height="28" rx="2" fill="none" stroke="#f0d9a8" stroke-width="2"/>
+        <path d="M8 24V13l4-3 4 3v11M16 24V11l3-2 4 3v12" fill="none" stroke="#f0d9a8" stroke-width="2"/>
+        <rect x="10" y="17" width="2" height="3" fill="#f0d9a8"/>
+        <rect x="19" y="15" width="2" height="3" fill="#f0d9a8"/>
+        <rect x="8" y="26" width="17" height="2" fill="#f0d9a8"/>
+      </svg>
+    </span>
+    <span class="brand-text">INDUS<span>REBORN</span></span>
+  </a>
+
+  <nav class="nav-links" id="navLinks" aria-label="Primary">
+    <a href="#/home" data-nav="home" data-i18n="nav_home">Home</a>
+    <a href="#/cities" data-nav="cities" data-i18n="nav_cities">Cities</a>
+    <a href="#/map" data-nav="map" data-i18n="nav_map">Map</a>
+    <a href="#/museum" data-nav="museum" data-i18n="nav_museum">Museum</a>
+    <a href="#/games" data-nav="games" data-i18n="nav_games">Games</a>
+    <a href="#/decline" data-nav="decline" data-i18n="nav_decline">Decline</a>
+    <a href="#/codex" data-nav="codex" data-i18n="nav_codex">Codex</a>
+    <a href="#/settings" data-nav="settings" data-i18n="nav_settings">Settings</a>
+  </nav>
+
+  <div class="nav-tools">
+    <div class="seg lang-seg" role="group" aria-label="Language">
+      <button class="seg-btn active" data-lang="en" title="English">E</button>
+      <button class="seg-btn" data-lang="hi" title="हिन्दी">हि</button>
+      <button class="seg-btn" data-lang="hing" title="Hinglish">EH</button>
+    </div>
+    <button class="icon-btn" id="themeBtn" title="Day / Night" aria-label="Toggle day and night">
+      <span class="ico-sun">☀</span><span class="ico-moon">☾</span>
+    </button>
+    <button class="icon-btn" id="soundBtn" title="Sound" aria-label="Toggle sound">
+      <span class="ico-on">♪</span><span class="ico-off">♪̸</span>
+    </button>
+    <button class="icon-btn menu-btn" id="navToggle" aria-label="Menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<main id="app">
+
+  <!-- ═══════════════ HOME ═══════════════ -->
+  <section class="screen" id="screen-home" data-screen="home">
+    <div class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span><span data-i18n="hero_eyebrow">BRONZE AGE · 3300–1300 BCE</span></div>
+        <h1>
+          <span data-i18n="hero_title_1">Walk through the</span>
+          <span class="accent-word" data-i18n="hero_title_2">Indus</span>
+          <span data-i18n="hero_title_3">before it was dust.</span>
+        </h1>
+        <p class="hero-sub" data-i18n="hero_sub">Five cities, rebuilt brick by brick in pixels. Wander Harappa, Mohenjo-daro, Dholavira and Lothal — then excavate the buried fifth. Read the seals, follow the drains, meet the people, and find what the archaeologists left behind.</p>
+        <div class="hero-actions">
+          <a href="#/cities" class="btn btn-primary"><span data-i18n="hero_cta1">Enter a city</span> <span class="arrow">→</span></a>
+          <a href="#/map" class="btn btn-ghost"><span data-i18n="hero_cta2">Open the map</span></a>
+        </div>
+        <div class="hero-stats">
+          <div><b id="statCities">5</b><span data-i18n="stat_cities">cities</span></div>
+          <div><b id="statSites">29</b><span data-i18n="stat_sites">mapped sites</span></div>
+          <div><b id="statEggs">33</b><span data-i18n="stat_eggs">hidden eggs</span></div>
+          <div><b id="statGames">5</b><span data-i18n="stat_games">games</span></div>
+        </div>
+      </div>
+      <div class="hero-visual">
+        <div class="pixel-frame">
+          <canvas id="homeScene" width="480" height="340" aria-label="Animated pixel scene of an Indus city at the river"></canvas>
+          <div class="frame-tag"><span class="blink"></span><span data-i18n="live_dig">LIVE PIXEL DIG</span></div>
+          <div class="frame-corner tl"></div><div class="frame-corner tr"></div>
+          <div class="frame-corner bl"></div><div class="frame-corner br"></div>
+        </div>
+        <div class="hero-caption">
+          <span id="homeCaption">Mohenjo-daro · Lower Town</span>
+          <span class="coords">27.329°N 68.138°E</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track" id="tickerTrack"></div>
+    </div>
+
+    <div class="section-wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span><span data-i18n="cities_eyebrow">THE GREAT CITIES</span></div>
+          <h2 data-i18n="cities_title">Pick a mound. Start digging.</h2>
+        </div>
+        <p data-i18n="cities_sub">Each city is a hand-laid tile map based on published excavation plans — citadels, streets, granaries, baths and reservoirs included.</p>
+      </div>
+      <div class="city-grid" id="homeCityCards"></div>
+    </div>
+
+    <div class="section-wrap explore-wrap">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span><span data-i18n="explore_eyebrow">EXPLORE EVERYTHING</span></div>
+          <h2 data-i18n="explore_title">The whole site, at a glance.</h2>
+        </div>
+        <p data-i18n="explore_sub">A field guide, five games, a subcontinent map and a codex of things most people never notice.</p>
+      </div>
+      <div class="explore-grid" id="exploreGrid"></div>
+    </div>
+
+    <div class="section-wrap fact-wrap">
+      <div class="fact-card">
+        <div class="fact-seal" aria-hidden="true">𑀲</div>
+        <div>
+          <div class="eyebrow"><span data-i18n="fact_label">FROM THE FIELD NOTES</span></div>
+          <p class="fact-text" id="factText"></p>
+          <button class="link-btn" id="factNext"><span data-i18n="another_fact">Another fact</span> ↻</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <div class="foot-brand">
+        <b>INDUS REBORN</b>
+        <p data-i18n="footer_note">An independent, non-commercial pixel tribute to the Indus Valley Civilisation. Reconstructions are interpretive; positions and proportions are simplified for play.</p>
+      </div>
+      <div class="foot-links">
+        <a href="#/codex" data-i18n="nav_codex">Codex</a>
+        <a href="#/settings" data-i18n="nav_settings">Settings</a>
+        <a href="https://en.wikipedia.org/wiki/Indus_Valley_Civilisation" target="_blank" rel="noopener">Wikipedia ↗</a>
+        <a href="https://asi.nic.in/" target="_blank" rel="noopener">ASI ↗</a>
+      </div>
+      <div class="foot-fine">© <span id="year">2026</span> · <span data-i18n="footer_made">Built with canvas, curiosity and no external art.</span></div>
+    </footer>
+  </section>
+
+  <!-- ═══════════════ CITIES ═══════════════ -->
+  <section class="screen" id="screen-cities" data-screen="cities" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="cities_eyebrow">THE GREAT CITIES</span></div>
+      <h1 data-i18n="cities_page_title">Five cities. Five ways of living with water.</h1>
+      <p data-i18n="cities_page_sub">Use WASD / arrows or the on-screen stick to walk. Stand near a glowing marker and press E — or tap it — to inspect.</p>
+    </div>
+    <div class="city-grid city-grid-lg" id="citiesGrid"></div>
+    <div class="city-notes">
+      <div class="note-card">
+        <b data-i18n="note_controls_t">Controls</b>
+        <p data-i18n="note_controls_d">Desktop: WASD / arrow keys, E to inspect, M for map, Esc to close. Mobile: drag the joystick, tap markers and the round action button.</p>
+      </div>
+      <div class="note-card">
+        <b data-i18n="note_accuracy_t">On accuracy</b>
+        <p data-i18n="note_accuracy_d">Street grids, monument positions and building forms follow published plans. Scale, colours and daily life are interpretive reconstructions, not photographs.</p>
+      </div>
+      <div class="note-card">
+        <b data-i18n="note_time_t">Time of day</b>
+        <p data-i18n="note_time_d">The sun moves on its own. Change its speed, or freeze it, in Settings.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ MAP ═══════════════ -->
+  <section class="screen" id="screen-map" data-screen="map" hidden>
+    <div class="page-head page-head-row">
+      <div>
+        <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+        <div class="eyebrow"><span class="dot"></span><span data-i18n="map_eyebrow">THE SUBCONTINENT · c. 2600–1900 BCE</span></div>
+        <h1 data-i18n="map_title">A civilisation the size of Europe.</h1>
+        <p data-i18n="map_sub">Over 1,000 known settlements across modern Pakistan, India and Afghanistan. Tap any dot for the site file.</p>
+      </div>
+      <div class="map-filters" id="mapFilters" role="group" aria-label="Filter sites">
+        <button class="chip active" data-filter="all" data-i18n="filter_all">All sites</button>
+        <button class="chip" data-filter="major" data-i18n="filter_major">Major cities</button>
+        <button class="chip" data-filter="coastal" data-i18n="filter_coastal">Coastal</button>
+        <button class="chip" data-filter="late" data-i18n="filter_late">Late Harappan</button>
+      </div>
+    </div>
+    <div class="map-layout">
+      <div class="map-frame">
+        <canvas id="mapCanvas" aria-label="Map of Indus Valley Civilisation sites across the Indian subcontinent"></canvas>
+        <div class="map-hint"><span data-i18n="map_hint">Tap a site · scroll to zoom</span></div>
+        <div class="map-zoom">
+          <button id="mapZoomIn" aria-label="Zoom in">+</button>
+          <button id="mapZoomOut" aria-label="Zoom out">−</button>
+          <button id="mapReset" aria-label="Reset view">⟳</button>
+        </div>
+      </div>
+      <aside class="map-side">
+        <div class="map-panel" id="mapPanel">
+          <div class="eyebrow"><span data-i18n="map_pick">SITE FILE</span></div>
+          <h3 id="mapSiteName">Mohenjo-daro</h3>
+          <div class="map-site-meta" id="mapSiteMeta">Sindh, Pakistan · 27.33°N 68.14°E</div>
+          <p id="mapSiteDesc"></p>
+          <div class="map-site-tags" id="mapSiteTags"></div>
+          <a href="#/cities" class="btn btn-primary btn-sm" id="mapVisitBtn" hidden><span data-i18n="map_visit">Walk this city</span> →</a>
+        </div>
+        <div class="map-legend" id="mapLegend"></div>
+        <p class="fineprint" data-i18n="map_fine">Coastline and rivers are simplified for legibility. Site positions use published coordinates. The Ghaggar–Hakra is shown as a dashed palaeochannel.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ═══════════════ CITY (GAME) ═══════════════ -->
+  <section class="screen screen-city" id="screen-city" data-screen="city" hidden>
+    <canvas id="worldCanvas" aria-label="Navigable pixel reconstruction of an Indus city"></canvas>
+
+    <div class="city-hud">
+      <div class="hud-top-left">
+        <a href="#/cities" class="hud-back" aria-label="Back to cities">←</a>
+        <div class="hud-city">
+          <b id="hudCityName">Mohenjo-daro</b>
+          <span id="hudCityMeta">Citadel &amp; Lower Town</span>
+        </div>
+      </div>
+      <div class="hud-top-right">
+        <div class="clock-pill" id="clockPill" title="Time of day">
+          <span id="clockIcon">☀</span><span id="clockText">08:00</span>
+        </div>
+        <button class="hud-btn" id="hudIndexBtn" title="All features (I)">≡</button>
+        <button class="hud-btn" id="hudMapBtn" title="City map (M)">▦</button>
+        <button class="hud-btn" id="hudCodexBtn" title="Codex">✦</button>
+        <button class="hud-btn" id="hudHelpBtn" title="Help">?</button>
+        <button class="hud-btn" id="hudSettingsBtn" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <div class="quest-pill" id="questPill">
+      <span class="q-dot"></span>
+      <span id="questText">Find the Great Bath</span>
+      <b id="questCount">0/3</b>
+    </div>
+
+    <div class="minimap-wrap" id="minimapWrap">
+      <canvas id="minimap" width="150" height="110"></canvas>
+      <div class="minimap-label" id="minimapLabel">CITADEL</div>
+    </div>
+
+    <div class="interact-prompt" id="interactPrompt" hidden>
+      <kbd>E</kbd><span id="interactLabel">Inspect</span>
+    </div>
+
+    <button class="action-btn" id="actionBtn" aria-label="Inspect" hidden>◎</button>
+
+    <div class="joystick" id="joystick" aria-label="Movement joystick">
+      <div class="joy-base"><div class="joy-knob" id="joyKnob"></div></div>
+    </div>
+
+    <div class="city-toast" id="cityToast"></div>
+
+    <div class="info-panel" id="infoPanel" hidden>
+      <button class="panel-close" id="infoClose" aria-label="Close">✕</button>
+      <div class="info-thumb" id="infoThumb"></div>
+      <div class="info-kind" id="infoKind">ARTEFACT</div>
+      <h3 id="infoTitle">Great Bath</h3>
+      <div class="info-meta" id="infoMeta"></div>
+      <p class="info-body" id="infoBody"></p>
+      <div class="info-egg" id="infoEgg" hidden>
+        <span class="egg-star">✦</span>
+        <div><b data-i18n="egg_found">Easter egg found</b><span id="infoEggNote"></span></div>
+      </div>
+      <div class="info-foot">
+        <button class="btn btn-primary btn-sm" id="infoNext" hidden><span data-i18n="next_stop">Next stop</span> →</button>
+        <span class="info-source" id="infoSource"></span>
+      </div>
+    </div>
+
+    <div class="city-map-panel" id="cityMapPanel" hidden>
+      <div class="cmp-head">
+        <b id="cmpTitle">City plan</b>
+        <button id="cmpClose" aria-label="Close">✕</button>
+      </div>
+      <canvas id="cityMapCanvas" width="620" height="440"></canvas>
+      <div class="cmp-legend" id="cmpLegend"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ GAMES ═══════════════ -->
+  <section class="screen" id="screen-games" data-screen="games" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="games_eyebrow">PLAY THE BRONZE AGE</span></div>
+      <h1 data-i18n="games_title">Five games. One lost civilisation.</h1>
+      <p data-i18n="games_sub">Every mechanic is borrowed from something the Harappans actually did: seals, drains, binary weights and the Lothal–Meluhha trade.</p>
+    </div>
+    <div class="game-grid" id="gameList"></div>
+
+    <div class="game-stage" id="gameStage" hidden>
+      <div class="game-bar">
+        <button class="back-link" id="gameBack">← <span data-i18n="games_all">All games</span></button>
+        <div class="game-title" id="gameTitle">Seal Match</div>
+        <div class="game-score" id="gameScore"></div>
+        <button class="icon-btn" id="gameRestart" title="Restart">↻</button>
+      </div>
+      <div class="game-body">
+        <div class="game-canvas-wrap" id="gameCanvasWrap">
+          <canvas id="gameCanvas" width="720" height="480"></canvas>
+        </div>
+        <aside class="game-side">
+          <p class="game-blurb" id="gameBlurb"></p>
+          <div class="game-help" id="gameHelp"></div>
+          <div class="game-fact" id="gameFact"></div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ MUSEUM ═══════════════ -->
+  <section class="screen" id="screen-museum" data-screen="museum" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="museum_eyebrow">THE VIRTUAL GALLERY</span></div>
+      <h1 data-i18n="museum_title">A museum with no glass cases.</h1>
+      <p data-i18n="museum_sub">Walk the gallery, open a label, and look closely at the objects that outlived the cities.</p>
+    </div>
+    <div class="museum-shell">
+      <aside class="museum-rail">
+        <div class="museum-filters" id="museumFilters"></div>
+        <div class="museum-count" id="museumCount"></div>
+      </aside>
+      <div class="museum-stage">
+        <canvas id="museumCanvas" width="960" height="560"></canvas>
+        <div class="museum-arrows">
+          <button class="m-arrow" id="museumPrev" aria-label="Previous object">←</button>
+          <button class="m-tour" id="museumTour" data-i18n="museum_tour">Start guided tour</button>
+          <button class="m-arrow" id="museumNext" aria-label="Next object">→</button>
+        </div>
+      </div>
+      <aside class="museum-label" id="museumLabel"></aside>
+    </div>
+    <div class="museum-strip" id="museumStrip"></div>
+  </section>
+
+  <!-- ═══════════════ DECLINE ═══════════════ -->
+  <section class="screen" id="screen-decline" data-screen="decline" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="decline_eyebrow">THE END OF THE CITIES</span></div>
+      <h1 data-i18n="decline_title">Nothing collapses for one reason.</h1>
+      <p data-i18n="decline_sub">The Indus cities were not destroyed in a single war. Explore the competing theories, then stress-test a city through four real shocks.</p>
+    </div>
+    <div class="decline-intro" id="declineIntro" data-i18n="decline_intro"></div>
+    <div class="decline-grid" id="declineTheories"></div>
+    <div class="decline-sim" id="declineSim">
+      <div class="dsim-head">
+        <div>
+          <div class="eyebrow"><span class="dot"></span><span data-i18n="decline_play_title">Stress-test a city</span></div>
+          <p data-i18n="decline_play_sub">Spend 12 resilience points, then face four shocks. There is no perfect build — every choice leaves something exposed.</p>
+        </div>
+        <div class="dsim-points"><b id="dsimPoints">12</b><span data-i18n="decline_points">points left</span></div>
+      </div>
+      <div class="dsim-bars" id="dsimBars"></div>
+      <div class="dsim-controls" id="dsimControls"></div>
+      <div class="dsim-actions">
+        <button class="btn btn-primary" id="dsimStart" data-i18n="decline_start">Face the shocks</button>
+        <button class="btn btn-ghost" id="dsimReset" data-i18n="decline_reset">Rebuild</button>
+      </div>
+      <div class="dsim-log" id="dsimLog"></div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ CODEX ═══════════════ -->
+  <section class="screen" id="screen-codex" data-screen="codex" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="codex_eyebrow">THE EXPLORER'S CODEX</span></div>
+      <h1 data-i18n="codex_title">Everything you have noticed.</h1>
+      <p data-i18n="codex_sub">Artefacts you have inspected and easter eggs you have uncovered. The Indus script is still undeciphered — but these stories are not.</p>
+    </div>
+    <div class="codex-top">
+      <div class="progress-wrap">
+        <div class="progress-ring" id="codexRing"><span id="codexPct">0%</span></div>
+        <div>
+          <b id="codexCount">0 of 35 eggs</b>
+          <p data-i18n="codex_hint">Hint: look for the tiny gold sparkle. It only appears when you are close.</p>
+        </div>
+      </div>
+      <div class="codex-tabs" id="codexTabs">
+        <button class="chip active" data-tab="eggs" data-i18n="tab_eggs">Easter eggs</button>
+        <button class="chip" data-tab="artefacts" data-i18n="tab_artefacts">Artefacts</button>
+        <button class="chip" data-tab="all" data-i18n="tab_all">All</button>
+      </div>
+    </div>
+    <div class="codex-grid" id="codexGrid"></div>
+  </section>
+
+  <!-- ═══════════════ SETTINGS ═══════════════ -->
+  <section class="screen" id="screen-settings" data-screen="settings" hidden>
+    <div class="page-head">
+      <a href="#/home" class="back-link">← <span data-i18n="nav_home">Home</span></a>
+      <div class="eyebrow"><span class="dot"></span><span data-i18n="settings_eyebrow">YOUR DIG, YOUR RULES</span></div>
+      <h1 data-i18n="settings_title">Settings.</h1>
+      <p data-i18n="settings_sub">Every feature on the site can be tuned here. Changes save automatically.</p>
+    </div>
+    <div class="settings-list" id="settingsList"></div>
+    <div class="settings-foot">
+      <button class="btn btn-danger btn-sm" id="resetProgress" data-i18n="reset_progress">Reset all progress</button>
+      <span data-i18n="reset_note">Clears codex finds and game bests. Settings are kept.</span>
+    </div>
+  </section>
+
+</main>
+
+<!-- ░░ MOBILE BOTTOM NAV ░░ -->
+<nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
+  <a href="#/home" data-nav="home"><span class="bn-ico">⌂</span><span data-i18n="nav_home">Home</span></a>
+  <a href="#/cities" data-nav="cities"><span class="bn-ico">▥</span><span data-i18n="nav_cities">Cities</span></a>
+  <a href="#/map" data-nav="map"><span class="bn-ico">◉</span><span data-i18n="nav_map">Map</span></a>
+  <a href="#/museum" data-nav="museum"><span class="bn-ico">▣</span><span data-i18n="nav_museum">Museum</span></a>
+  <a href="#/games" data-nav="games"><span class="bn-ico">✦</span><span data-i18n="nav_games">Games</span></a>
+  <a href="#/settings" data-nav="settings"><span class="bn-ico">⚙</span><span data-i18n="nav_settings">More</span></a>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="panel-close" id="modalClose" aria-label="Close">✕</button>
+    <div class="eyebrow" id="modalEyebrow"></div>
+    <h3 id="modalTitle"></h3>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<noscript>
+  <div style="padding:2rem;text-align:center;font-family:sans-serif">Indus Reborn needs JavaScript enabled to render its pixel cities.</div>
+</noscript>
+
+<script src="js/i18n.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/pixel.js"></script>
+<script src="js/data-sites.js"></script>
+<script src="js/data-cities.js"></script>
+<script src="js/data-cities-mohenjo.js"></script>
+<script src="js/data-cities-dholavira.js"></script>
+<script src="js/data-cities-lothal.js"></script>
+<script src="js/data-cities-rakhigarhi.js"></script>
+<script src="js/world.js"></script>
+<script src="js/map.js"></script>
+<script src="js/games.js"></script>
+<script src="js/home.js"></script>
+<script src="js/museum.js"></script>
+<script src="js/decline.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
