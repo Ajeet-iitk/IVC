@@ -92,6 +92,7 @@
     IVC.UI.setupChrome();
     IVC.World.setup();
     IVC.Games.setup();
+    if (IVC.Pet) IVC.Pet.init();
     if (IVC.Museum) IVC.Museum.init();
     if (IVC.Decline) IVC.Decline.init();
 

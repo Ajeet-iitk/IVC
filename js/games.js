@@ -557,41 +557,219 @@ window.IVC = window.IVC || {};
     };
   }
 
-  /* ═════════════ 5. ASI DIG ═════════════ */
+  /* ═════════════ 5. ASI DIG — THE BURIED CITY ═════════════ */
   function DigSite() {
-    const COLS = 6, ROWS = 4, CELL = 78, GAP = 8, OX = 106, OY = 100;
+    const COLS = 14, ROWS = 8, CELL = 48, OX = 24, OY = 62;
+    // The hidden plan. Every letter is a structure; '.' is plain ground.
+    const PLAN = [
+      'CCCCC.HHHH.GGG',
+      'CTTTC.HHHH.GGG',
+      'CCCCC.HHHH.GGG',
+      'RRRRRRRRRRRRRR',
+      'DDDDDDDDDDDDDD',
+      'KKK.HHHH.PPPP.',
+      'KKK.HHHH.PPPP.',
+      'WWWWWWWWWWBBBB'
+    ];
+    const SITES = {
+      C: { name: 'Citadel platform', col: '#a8553a' },
+      T: { name: 'Great Tank', col: '#3f8f9c' },
+      H: { name: 'Courtyard houses', col: '#b9774a' },
+      G: { name: 'Granary', col: '#c9a35a' },
+      R: { name: 'Main street', col: '#c9b68e' },
+      D: { name: 'Covered drain', col: '#7d8791' },
+      K: { name: 'Bead workshops', col: '#d9803a' },
+      P: { name: 'Market plaza', col: '#b8a070' },
+      W: { name: 'City wall', col: '#8a4b34' },
+      B: { name: 'Cemetery R-37', col: '#6f6a58' }
+    };
     const FINDS = [
-      { c: 0, r: 0, art: 'pot', name: 'Painted jar' },
-      { c: 2, r: 0, art: 'beads', name: 'Carnelian beads' },
-      { c: 4, r: 0, art: 'script-seal', name: 'Steatite seal' },
-      { c: 5, r: 1, art: 'celt', name: 'Copper tool' },
-      { c: 1, r: 1, art: 'brick', name: 'Mud-brick wall' },
-      { c: 3, r: 1, art: 'drain', name: 'Covered drain' },
-      { c: 0, r: 2, art: 'grave', name: 'Burial RGR-7' },
-      { c: 2, r: 2, art: 'weights', name: 'Standard weight' },
-      { c: 4, r: 2, art: 'figurine', name: 'Terracotta figurine' },
-      { c: 5, r: 3, art: 'signboard', name: 'Indus signboard' }
+      { c: 7, r: 1, art: 'pot', name: 'Painted jar' },
+      { c: 1, r: 5, art: 'beads', name: 'Carnelian beads' },
+      { c: 12, r: 1, art: 'script-seal', name: 'Steatite seal' },
+      { c: 2, r: 6, art: 'celt', name: 'Copper tool' },
+      { c: 4, r: 2, art: 'brick', name: 'Standard brick' },
+      { c: 8, r: 4, art: 'drain', name: 'Drain cover' },
+      { c: 11, r: 7, art: 'grave', name: 'Burial RGR-7' },
+      { c: 11, r: 5, art: 'weights', name: 'Standard weight' },
+      { c: 5, r: 6, art: 'figurine', name: 'Terracotta figurine' },
+      { c: 6, r: 7, art: 'signboard', name: 'Indus signboard' }
+    ];
+    const TOOLS = [
+      { id: 'shovel', ico: '⛏', name: 'Shovel', key: '1', max: Infinity, hint: '2×2 · fast · may crack finds' },
+      { id: 'trowel', ico: '🔧', name: 'Trowel', key: '2', max: Infinity, hint: '1 square · safe near finds' },
+      { id: 'brush', ico: '🖌', name: 'Brush', key: '3', max: Infinity, hint: 'clean + record an exposed find' },
+      { id: 'sieve', ico: '🧺', name: 'Sieve', key: '4', max: Infinity, hint: 'sparkles show finds within 2 squares' },
+      { id: 'gpr', ico: '📡', name: 'GPR', key: '5', max: 4, hint: 'ground radar · reveals the buried plan' },
+      { id: 'jcb', ico: '🚜', name: 'JCB', key: '6', max: 3, hint: '3×3, two layers · shatters finds' }
     ];
     const ARTS = {};
-    FINDS.forEach(f => { if (!ARTS[f.art]) ARTS[f.art] = PX.artefact(f.art, 64); });
-    let grid = [], found = [], done = false, reveal = 0, t = 0, start = performance.now(), flash = 0;
+    FINDS.forEach(f => { ARTS[f.art] = PX.artefact(f.art, 64); });
+
+    let grid = [], found = [], broken = 0, done = false, reveal = 0, t = 0, flash = 0, shake = 0;
+    let tool = 'shovel', charges = {}, hover = null, lastKey = '', pulses = [], parts = [], jcbs = [], doneSites = {};
+    let start = performance.now(), dock = null;
 
     function reset() {
       grid = [];
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        const f = FINDS.find(x => x.c === c && x.r === r);
-        grid.push({ c, r, depth: 0, find: f || null, got: false, wob: Math.random() * 6 });
+        const k = PLAN[r][c];
+        const sid = k === 'H' && r >= 5 ? 'h2' : k; // lower-town houses are their own structure
+        grid.push({
+          c, r, kind: k, sid, depth: 0, scanned: false, glint: 0,
+          find: (f => f ? Object.assign({}, f) : null)(FINDS.find(f => f.c === c && f.r === r)),
+          seed: (c * 7 + r * 13) % 5
+        });
       }
-      found = []; done = false; reveal = 0; flash = 0; start = performance.now();
-      IVC.Games.setScore('CELLS 0/' + grid.length + ' · FINDS 0/' + FINDS.length);
+      found = []; broken = 0; done = false; reveal = 0; flash = 0; shake = 0; pulses = []; parts = []; jcbs = []; doneSites = {};
+      charges = {}; TOOLS.forEach(x => { charges[x.id] = x.max; });
+      tool = 'shovel';
+      start = performance.now();
+      updateScore(); refreshDock();
     }
 
-    function cellAt(px0, py0) {
-      for (const cell of grid) {
-        const x = OX + cell.c * (CELL + GAP), y = OY + cell.r * (CELL + GAP);
-        if (px0 >= x && px0 <= x + CELL && py0 >= y && py0 <= y + CELL) return cell;
+    const siteIds = () => Array.from(new Set(grid.filter(c => c.kind !== '.').map(c => c.sid)));
+    const siteName = sid => (sid === 'h2' ? 'Lower-town houses' : SITES[sid].name);
+    const at = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? null : grid[r * COLS + c];
+    const revealedPct = () => Math.round(grid.filter(c => c.depth >= 2).length / grid.length * 100);
+
+    function updateScore() {
+      IVC.Games.setScore('DUG ' + revealedPct() + '% · SITES ' + Object.keys(doneSites).length + '/' + siteIds().length + ' · FINDS ' + found.length + '/' + FINDS.length);
+    }
+
+    /* ── tool dock (DOM) ── */
+    function buildDock() {
+      const wrap = document.getElementById('gameCanvasWrap');
+      if (!wrap) return;
+      dock = document.createElement('div');
+      dock.className = 'dig-dock';
+      dock.setAttribute('role', 'toolbar');
+      dock.setAttribute('aria-label', 'ASI excavation tools');
+      TOOLS.forEach(x => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'dig-tool'; b.dataset.tool = x.id; b.title = x.name + ' — ' + x.hint + ' (key ' + x.key + ')';
+        b.innerHTML = '<span class="dt-ico">' + x.ico + '</span><span class="dt-name">' + x.name + '</span><span class="dt-count"></span>';
+        b.addEventListener('click', () => pick(x.id));
+        dock.appendChild(b);
+      });
+      wrap.appendChild(dock);
+    }
+    function pick(id) {
+      if (charges[id] <= 0) { IVC.UI.toast(TOOLS.find(x => x.id === id).name + ' is out of charges', 'score'); return; }
+      tool = id; refreshDock(); IVC.Audio.play('tap');
+    }
+    function refreshDock() {
+      if (!dock) return;
+      dock.querySelectorAll('.dig-tool').forEach(b => {
+        const id = b.dataset.tool, x = TOOLS.find(q => q.id === id);
+        b.classList.toggle('active', id === tool);
+        b.disabled = charges[id] <= 0;
+        b.querySelector('.dt-count').textContent = x.max === Infinity ? '∞' : '×' + charges[id];
+      });
+    }
+    function destroy() { if (dock && dock.parentNode) dock.parentNode.removeChild(dock); dock = null; }
+
+    /* ── digging ── */
+    function puff(cell, n, col) {
+      const x = OX + cell.c * CELL + CELL / 2, y = OY + cell.r * CELL + CELL / 2;
+      for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 90, a: 1, s: 2 + Math.random() * 3, col: col || '#8a6640' });
+    }
+
+    function breakFind(cell) {
+      cell.find.broken = true; cell.find.done = true; broken++;
+      IVC.Audio.play('error');
+      IVC.UI.toast(cell.find.name + ' shattered — dig carefully near finds', 'score');
+      puff(cell, 14, '#e8cfa2');
+      shake = 0.5;
+    }
+
+    // remove up to `layers` layers. mode: 'safe' | 'risky' | 'smash'
+    function dig(cell, layers, mode) {
+      let changed = false;
+      for (let i = 0; i < layers && cell.depth < 2; i++) {
+        const f = cell.find;
+        if (f && !f.done && cell.depth >= 1) {
+          if (mode === 'smash' || (mode === 'risky' && Math.random() < 0.55)) breakFind(cell);
+          else { if (!f.seen) { f.seen = true; IVC.Audio.play('ping'); } break; }
+        }
+        cell.depth++; changed = true;
+        if (cell.depth === 1 && f && !f.done) { f.seen = true; IVC.Audio.play('ping'); }
       }
-      return null;
+      if (changed) puff(cell, 5);
+      return changed;
+    }
+
+    function brush(cell) {
+      const f = cell.find;
+      if (f && !f.done && cell.depth >= 1) {
+        f.done = true; f.seen = true; found.push(f); flash = 1;
+        IVC.Audio.play('camera');
+        IVC.UI.toast(f.name + ' recorded', 'score');
+        puff(cell, 8, '#f0c96a');
+        return;
+      }
+      if (cell.depth >= 1) IVC.Audio.play('brush');
+    }
+
+    function useTool(cell) {
+      if (!cell) return;
+      const cx = OX + cell.c * CELL + CELL / 2, cy = OY + cell.r * CELL + CELL / 2;
+      if (tool === 'shovel') {
+        let any = false;
+        [cell, at(cell.c + 1, cell.r), at(cell.c, cell.r + 1), at(cell.c + 1, cell.r + 1)].forEach(c => { if (c && dig(c, 1, 'risky')) any = true; });
+        if (any) IVC.Audio.play('dig');
+      } else if (tool === 'trowel') {
+        if (dig(cell, 1, 'safe')) IVC.Audio.play('dig');
+      } else if (tool === 'brush') {
+        brush(cell);
+      } else if (tool === 'sieve') {
+        let n = 0;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const c = at(cell.c + dx, cell.r + dy);
+          if (c && c.find && !c.find.done) { c.glint = 3.5; n++; }
+        }
+        IVC.Audio.play('sieve');
+        pulses.push({ x: cx, y: cy, r: 6, max: CELL * 2.6, col: '240,201,106', a: 0.8 });
+        if (!n) IVC.UI.toast('Nothing in the sieve here', 'score');
+      } else if (tool === 'gpr') {
+        charges.gpr--;
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+          if (dx * dx + dy * dy > 10) continue;
+          const c = at(cell.c + dx, cell.r + dy); if (c) c.scanned = true;
+        }
+        pulses.push({ x: cx, y: cy, r: 6, max: CELL * 3.4, col: '88,201,181', a: 0.9 });
+        pulses.push({ x: cx, y: cy, r: -30, max: CELL * 3.4, col: '88,201,181', a: 0.6 });
+        IVC.Audio.play('ping');
+        afterCharge();
+      } else if (tool === 'jcb') {
+        charges.jcb--;
+        jcbs.push({ x: cx, y: cy, t: 0 });
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const c = at(cell.c + dx, cell.r + dy); if (c) { dig(c, 2, 'smash'); puff(c, 6); }
+        }
+        shake = Math.max(shake, 0.7);
+        IVC.Audio.play('jcb');
+        afterCharge();
+      }
+      checkSites();
+    }
+
+    function afterCharge() {
+      if (charges[tool] <= 0) tool = 'shovel';
+      refreshDock();
+    }
+
+    function checkSites() {
+      siteIds().forEach(sid => {
+        if (doneSites[sid]) return;
+        if (grid.filter(c => c.sid === sid && c.kind !== '.').every(c => c.depth >= 2)) {
+          doneSites[sid] = true; flash = 0.6;
+          IVC.Audio.play('unlock');
+          IVC.UI.toast(siteName(sid) + ' uncovered', 'score');
+        }
+      });
+      updateScore();
+      if (!done && Object.keys(doneSites).length === siteIds().length) finish();
     }
 
     function finish() {
@@ -599,34 +777,95 @@ window.IVC = window.IVC || {};
       IVC.Progress.unlockCity('rakhigarhi');
       saveBest('dig', found.length, false);
       IVC.UI.toast('Rakhigarhi unlocked · a new city is on your map', 'score');
-      IVC.Audio.play('win');
+      IVC.Audio.play('success');
       if (IVC.Home) IVC.Home.init();
     }
 
+    function cellAt(x, y) { return at(Math.floor((x - OX) / CELL), Math.floor((y - OY) / CELL)); }
+
     function tap(x, y) {
-      if (done) {
-        if (reveal > 0.5) location.hash = '#/city/rakhigarhi';
-        return;
-      }
+      if (done) { if (reveal > 0.5) location.hash = '#/city/rakhigarhi'; return; }
       const cell = cellAt(x, y);
-      if (!cell || cell.depth >= 2) return;
-      cell.depth++;
-      IVC.Audio.play('dig');
-      if (cell.depth === 2 && cell.find && !cell.got) {
-        cell.got = true;
-        found.push(cell.find);
-        flash = 1;
-        IVC.Games.setScore('CELLS ' + grid.filter(c => c.depth >= 2).length + '/' + grid.length + ' · FINDS ' + found.length + '/' + FINDS.length);
-        IVC.UI.toast(cell.find.name + ' recorded', 'score');
-        IVC.Audio.play('seal');
-      }
-      if (grid.every(c => c.depth >= 2)) finish();
+      hover = cell;
+      lastKey = cell ? cell.c + ',' + cell.r : '';
+      useTool(cell);
+    }
+    function move(x, y) {
+      const cell = cellAt(x, y);
+      hover = cell;
+      if (done || !cell || tool === 'gpr' || tool === 'jcb') return; // single-shot tools do not drag
+      const k = cell.c + ',' + cell.r;
+      if (k !== lastKey) { lastKey = k; useTool(cell); }
+    }
+    function hoverMove(x, y) { hover = cellAt(x, y); }
+    function up() { lastKey = ''; }
+
+    function key(k) {
+      if (k === 'r') { reset(); return; }
+      const x = TOOLS.find(q => q.key === k);
+      if (x) pick(x.id);
     }
 
     function tick(dt) {
       t += dt;
-      if (flash > 0) flash = Math.max(0, flash - dt * 2.2);
+      if (flash > 0) flash = Math.max(0, flash - dt * 1.8);
+      if (shake > 0) shake = Math.max(0, shake - dt * 2.2);
       if (done) reveal = Math.min(1, reveal + dt * 1.1);
+      grid.forEach(c => { if (c.glint > 0) c.glint = Math.max(0, c.glint - dt); });
+      pulses.forEach(p => { p.r += dt * 170; p.a -= dt * 0.7; });
+      pulses = pulses.filter(p => p.a > 0 && p.r < p.max);
+      parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.a -= dt * 1.6; });
+      parts = parts.filter(p => p.a > 0);
+      jcbs.forEach(j => { j.t += dt; });
+      jcbs = jcbs.filter(j => j.t < 1.1);
+    }
+
+    /* ── floors of the buried city ── */
+    function floorTile(g, cell, x, y) {
+      const k = cell.kind, s = cell.seed, S = CELL;
+      if (k === 'C' || k === 'H' || k === 'W') {
+        g.fillStyle = k === 'W' ? '#7b4430' : k === 'C' ? '#9d4f37' : '#a96a44'; g.fillRect(x, y, S, S);
+        g.fillStyle = 'rgba(0,0,0,.28)';
+        for (let i = 1; i < 4; i++) g.fillRect(x, y + i * 12, S, 1);
+        for (let i = 0; i < 4; i++) g.fillRect(x + ((i + s) % 2 ? 12 : 24), y + i * 12, 1, 12);
+        g.fillStyle = 'rgba(255,220,170,.10)'; g.fillRect(x, y, S, 2);
+      } else if (k === 'T') {
+        g.fillStyle = '#2e7c88'; g.fillRect(x, y, S, S);
+        g.fillStyle = 'rgba(190,240,240,.28)';
+        for (let i = 0; i < 3; i++) g.fillRect(x + 6 + ((i * 17 + Math.floor(t * 14)) % 30), y + 10 + i * 14, 12, 2);
+        g.strokeStyle = 'rgba(0,0,0,.25)'; g.strokeRect(x + 2, y + 2, S - 4, S - 4);
+      } else if (k === 'G') {
+        g.fillStyle = '#b8944f'; g.fillRect(x, y, S, S);
+        g.fillStyle = '#8c6d34'; g.fillRect(x + 4, y + 4, S - 8, S - 8);
+        g.fillStyle = '#d8b66c'; g.fillRect(x + 4, y + 4, S - 8, 3);
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x + S / 2, y + 4, 1, S - 8); g.fillRect(x + 4, y + S / 2, S - 8, 1);
+      } else if (k === 'R') {
+        g.fillStyle = '#c4ae86'; g.fillRect(x, y, S, S);
+        g.fillStyle = 'rgba(90,64,34,.22)';
+        for (let i = 0; i < 6; i++) g.fillRect(x + ((i * 11 + s * 5) % 40), y + ((i * 17 + s * 3) % 42), 5, 3);
+      } else if (k === 'D') {
+        g.fillStyle = '#6d7680'; g.fillRect(x, y, S, S);
+        g.fillStyle = '#2c333b'; g.fillRect(x, y + 17, S, 14);
+        g.fillStyle = 'rgba(88,201,181,.32)'; g.fillRect(x, y + 22, S, 4);
+        g.fillStyle = '#8a949e'; g.fillRect(x + 20, y + 6, 8, 5);
+      } else if (k === 'K') {
+        g.fillStyle = '#a2603a'; g.fillRect(x, y, S, S);
+        g.fillStyle = '#4a2a1a'; g.beginPath(); g.arc(x + S / 2, y + S / 2, 14, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,150,60,' + (0.55 + Math.sin(t * 5 + s) * 0.2) + ')';
+        g.beginPath(); g.arc(x + S / 2, y + S / 2, 8, 0, Math.PI * 2); g.fill();
+      } else if (k === 'P') {
+        g.fillStyle = '#b79f6e'; g.fillRect(x, y, S, S);
+        g.strokeStyle = 'rgba(80,56,28,.30)'; g.strokeRect(x + 6, y + 6, S - 12, S - 12);
+        g.fillStyle = 'rgba(80,56,28,.24)'; g.fillRect(x + S / 2 - 3, y + S / 2 - 3, 6, 6);
+      } else if (k === 'B') {
+        g.fillStyle = '#5d5846'; g.fillRect(x, y, S, S);
+        g.fillStyle = '#7a735e'; g.beginPath(); g.ellipse(x + S / 2, y + S / 2 + 4, 16, 9, 0, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + 12, y + S / 2 + 2, 24, 2);
+      } else {
+        g.fillStyle = '#8d7550'; g.fillRect(x, y, S, S);
+        g.fillStyle = 'rgba(0,0,0,.14)';
+        for (let i = 0; i < 4; i++) g.fillRect(x + ((i * 13 + s * 9) % 38), y + ((i * 19 + s * 7) % 40), 4, 3);
+      }
     }
 
     function paint(g) {
@@ -636,124 +875,149 @@ window.IVC = window.IVC || {};
       g.fillStyle = bg; g.fillRect(0, 0, W, H);
 
       // header
-      text(g, 'ARCHAEOLOGICAL SURVEY OF INDIA', 28, 30, 11, '#8fd0cd', 'left', '600');
-      text(g, 'TRENCH RGR-7 · EXCAVATION', 28, 52, 18, '#f2e4c6', 'left', '700');
-      const dug = grid.filter(c => c.depth >= 2).length;
-      text(g, 'CELLS ' + dug + '/' + grid.length, W - 250, 34, 12, '#c9b68e', 'left', '600');
-      text(g, 'FINDS ' + found.length + '/' + FINDS.length, W - 250, 54, 12, '#f0c96a', 'left', '600');
-      text(g, fmtTime(performance.now() - start), W - 96, 34, 12, '#8fa3b8', 'right', '600');
+      const sCount = Object.keys(doneSites).length, sTotal = siteIds().length;
+      text(g, 'ARCHAEOLOGICAL SURVEY OF INDIA · UNDISCOVERED SITE', 24, 22, 10, '#8fd0cd', 'left', '600');
+      text(g, 'RGR-7 · uncover the buried city', 24, 42, 15, '#f2e4c6', 'left', '700');
+      text(g, 'SITES ' + sCount + '/' + sTotal, W - 250, 22, 11, '#f0c96a', 'left', '700');
+      text(g, 'FINDS ' + found.length + '/' + FINDS.length + (broken ? ' · LOST ' + broken : ''), W - 250, 40, 11, broken ? '#e0714f' : '#c9b68e', 'left', '600');
+      text(g, fmtTime(performance.now() - start), W - 24, 22, 11, '#8fa3b8', 'right', '600');
+      g.fillStyle = 'rgba(255,255,255,.07)'; rr(g, 24, 49, W - 48, 5, 2.5); g.fill();
+      g.fillStyle = '#58c9b5'; rr(g, 24, 49, Math.max(5, (W - 48) * (revealedPct() / 100)), 5, 2.5); g.fill();
 
-      // progress bar
-      g.fillStyle = 'rgba(255,255,255,.07)';
-      rr(g, 28, 70, W - 56, 6, 3); g.fill();
-      g.fillStyle = '#8fd0cd';
-      rr(g, 28, 70, (W - 56) * (dug / grid.length), 6, 3); g.fill();
+      g.save();
+      if (shake > 0) g.translate((Math.random() - 0.5) * shake * 10, (Math.random() - 0.5) * shake * 10);
 
-      // grid
       grid.forEach(cell => {
-        const x = OX + cell.c * (CELL + GAP), y = OY + cell.r * (CELL + GAP);
-        const wob = Math.sin(t * 1.4 + cell.wob) * 0.7;
-        g.fillStyle = cell.depth >= 2 ? '#2a2118' : cell.depth === 1 ? '#6b4f33' : '#8a6640';
-        rr(g, x, y + wob, CELL, CELL, 7); g.fill();
-        g.strokeStyle = cell.depth >= 2 ? 'rgba(240,201,106,.35)' : 'rgba(0,0,0,.28)';
-        g.lineWidth = 1.5; g.stroke();
-
-        if (cell.depth === 0) {
-          // intact mound with grass
-          g.fillStyle = '#a07a4c';
-          rr(g, x + 4, y + 8 + wob, CELL - 8, CELL - 12, 5); g.fill();
-          for (let i = 0; i < 5; i++) {
-            g.fillStyle = i % 2 ? '#7f8a4e' : '#66733e';
-            g.fillRect(x + 10 + i * 15, y + 16 + (i % 3) * 12, 9, 2);
-          }
-          g.fillStyle = 'rgba(0,0,0,.18)';
-          g.fillRect(x + 10, y + CELL - 18, CELL - 20, 2);
+        const x = OX + cell.c * CELL, y = OY + cell.r * CELL;
+        if (cell.depth >= 2) {
+          floorTile(g, cell, x, y);
+        } else if (cell.depth === 1) {
+          g.fillStyle = '#5b4330'; g.fillRect(x, y, CELL, CELL);
+          g.fillStyle = '#6e5238';
+          for (let i = 0; i < 6; i++) g.fillRect(x + ((i * 9 + cell.seed * 7) % 38) + 2, y + ((i * 13 + cell.seed * 5) % 38) + 2, 7, 5);
+          g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y + CELL - 4, CELL, 4);
         } else {
-          // stratigraphy
-          g.fillStyle = '#4a3524'; g.fillRect(x + 4, y + 6 + wob, CELL - 8, 26);
-          g.fillStyle = '#7a5836'; g.fillRect(x + 4, y + 32 + wob, CELL - 8, 24);
-          g.fillStyle = '#a07a4c'; g.fillRect(x + 4, y + 56 + wob, CELL - 8, 30);
+          g.fillStyle = '#8a6640'; g.fillRect(x, y, CELL, CELL);
+          g.fillStyle = '#a07a4c'; g.fillRect(x + 2, y + 2, CELL - 4, CELL - 6);
           for (let i = 0; i < 4; i++) {
-            g.fillStyle = 'rgba(255,255,255,.06)';
-            g.fillRect(x + 10 + i * 18, y + 12 + wob, 12, 1);
-          }
-          if (cell.depth >= 2) {
-            if (cell.find) {
-              const art = ARTS[cell.find.art];
-              if (art) {
-                g.save();
-                g.globalAlpha = 0.95;
-                g.drawImage(art, x + (CELL - 44) / 2, y + (CELL - 44) / 2 + wob, 44, 44);
-                g.restore();
-                g.strokeStyle = 'rgba(240,201,106,.55)'; g.lineWidth = 1;
-                rr(g, x + (CELL - 50) / 2, y + (CELL - 50) / 2 + wob, 50, 50, 5); g.stroke();
-              }
-            } else {
-              g.fillStyle = 'rgba(240,201,106,.18)';
-              g.fillRect(x + 14, y + 30 + wob, CELL - 28, 1);
-              g.fillRect(x + 14, y + 44 + wob, CELL - 28, 1);
-              g.fillStyle = '#c9b68e'; g.font = '9px "Courier New", monospace'; g.textAlign = 'center';
-              g.fillText('NATURAL', x + CELL / 2, y + CELL - 12 + wob);
-              g.textAlign = 'start';
-            }
+            g.fillStyle = (i + cell.seed) % 2 ? '#7f8a4e' : '#66733e';
+            g.fillRect(x + 6 + ((i * 11 + cell.seed * 6) % 30), y + 8 + ((i * 15 + cell.seed * 4) % 28), 7, 2);
           }
         }
-        // cell id
-        g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '9px "Courier New", monospace';
-        g.fillText(String.fromCharCode(65 + cell.r) + (cell.c + 1), x + 6, y + 13 + wob);
+
+        // GPR ghost plan over undug ground
+        if (cell.scanned && cell.depth < 2 && cell.kind !== '.') {
+          g.globalAlpha = 0.28 + Math.sin(t * 3 + cell.c) * 0.06; g.fillStyle = SITES[cell.kind].col; g.fillRect(x, y, CELL, CELL);
+          g.globalAlpha = 0.85; g.strokeStyle = '#58c9b5'; g.lineWidth = 1; g.setLineDash([3, 3]);
+          g.strokeRect(x + 3.5, y + 3.5, CELL - 7, CELL - 7); g.setLineDash([]);
+          g.globalAlpha = 1;
+        }
+
+        const f = cell.find;
+        if (f && cell.depth >= 1) {
+          if (!f.done) {
+            g.globalAlpha = 0.6 + Math.sin(t * 5 + cell.c) * 0.2;
+            g.drawImage(ARTS[f.art], x + 8, y + 5, 32, 32); g.globalAlpha = 1;
+            g.fillStyle = '#f0c96a'; g.font = '700 8px "Courier New", monospace'; g.textAlign = 'center';
+            g.fillText('BRUSH', x + CELL / 2, y + CELL - 5); g.textAlign = 'start';
+            g.strokeStyle = 'rgba(240,201,106,.8)'; g.lineWidth = 1.2; g.strokeRect(x + 3, y + 3, CELL - 6, CELL - 6);
+          } else if (!f.broken) {
+            g.drawImage(ARTS[f.art], x + 8, y + 8, 32, 32);
+            g.fillStyle = '#f0c96a'; g.fillRect(x + CELL - 11, y + 3, 8, 8);
+            g.fillStyle = '#241708'; g.fillRect(x + CELL - 9, y + 7, 2, 2); g.fillRect(x + CELL - 7, y + 5, 2, 2);
+          } else {
+            g.fillStyle = 'rgba(232,207,162,.85)';
+            for (let i = 0; i < 5; i++) g.fillRect(x + 10 + ((i * 9) % 26), y + 18 + ((i * 7) % 12), 4, 3);
+          }
+        }
+        // sieve glint
+        if (cell.glint > 0 && f && !f.done) {
+          g.globalAlpha = Math.min(1, cell.glint) * (0.6 + Math.sin(t * 12 + cell.c) * 0.4); g.fillStyle = '#fff3c4';
+          const sx = x + CELL / 2, sy = y + CELL / 2;
+          g.fillRect(sx - 1, sy - 8, 2, 16); g.fillRect(sx - 8, sy - 1, 16, 2);
+          g.globalAlpha = 1;
+        }
+
+        g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 1; g.strokeRect(x + .5, y + .5, CELL - 1, CELL - 1);
       });
 
-      // flash
-      if (flash > 0) {
-        g.fillStyle = `rgba(240,201,106,${flash * 0.16})`;
-        g.fillRect(0, 0, W, H);
+      // labels of completed structures
+      Object.keys(doneSites).forEach(sid => {
+        const cells = grid.filter(c => c.sid === sid && c.kind !== '.');
+        const cx = cells.reduce((a, c) => a + c.c, 0) / cells.length, cy = cells.reduce((a, c) => a + c.r, 0) / cells.length;
+        const sx = OX + (cx + 0.5) * CELL, sy = OY + (cy + 0.5) * CELL;
+        const label = siteName(sid).toUpperCase();
+        g.font = '700 8px "Courier New", monospace';
+        const w = g.measureText(label).width + 10;
+        g.fillStyle = 'rgba(10,8,6,.74)'; g.fillRect(Math.round(sx - w / 2), Math.round(sy - 8), Math.round(w), 14);
+        g.fillStyle = '#f0c96a'; g.textAlign = 'center'; g.fillText(label, sx, sy + 2); g.textAlign = 'start';
+      });
+
+      // hover preview
+      if (hover && !done) {
+        let q = [0, 0, 1, 1];
+        if (tool === 'shovel') q = [0, 0, 2, 2];
+        if (tool === 'jcb') q = [-1, -1, 3, 3];
+        if (tool === 'sieve') q = [-2, -2, 5, 5];
+        if (tool === 'gpr') q = [-3, -3, 7, 7];
+        g.strokeStyle = tool === 'jcb' ? '#e0714f' : tool === 'gpr' ? '#58c9b5' : '#f0c96a';
+        g.lineWidth = 2; g.setLineDash([5, 4]);
+        g.strokeRect(OX + (hover.c + q[0]) * CELL + 1, OY + (hover.r + q[1]) * CELL + 1, q[2] * CELL - 2, q[3] * CELL - 2);
+        g.setLineDash([]);
       }
 
-      // footer hint
-      text(g, 'Tap a square to remove a layer · two passes reach the occupation level', 28, H - 24, 11, '#8fa3b8', 'left', '500');
-      text(g, 'FINDS: ' + (found.length ? found.slice(-4).map(f => f.name).join(' · ') : 'none yet'), W - 28, H - 24, 11, '#c9b68e', 'right', '500');
+      pulses.forEach(p => {
+        if (p.r <= 0) return;
+        g.strokeStyle = 'rgba(' + p.col + ',' + Math.max(0, p.a) + ')'; g.lineWidth = 2;
+        g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.stroke();
+      });
 
-      // reveal
+      // JCB drives in, swings its bucket, drives out
+      jcbs.forEach(j => {
+        const k = j.t / 1.1, sx = j.x - 90 + k * 90, sy = j.y - 30;
+        g.save(); g.globalAlpha = k > 0.85 ? 1 - (k - 0.85) / 0.15 : 1;
+        g.fillStyle = '#f2b81f'; g.fillRect(sx - 20, sy - 16, 34, 16); g.fillRect(sx - 6, sy - 28, 16, 12);
+        g.fillStyle = '#9ccfe0'; g.fillRect(sx - 3, sy - 26, 10, 8);
+        g.fillStyle = '#222'; g.beginPath(); g.arc(sx - 12, sy + 1, 6, 0, 7); g.arc(sx + 8, sy + 1, 6, 0, 7); g.fill();
+        g.strokeStyle = '#f2b81f'; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(sx + 12, sy - 14); g.lineTo(sx + 32, sy - 4 + Math.sin(k * 18) * 6); g.stroke();
+        g.fillStyle = '#7a5a10'; g.fillRect(sx + 28, sy - 4, 10, 8);
+        g.restore();
+      });
+
+      parts.forEach(p => { g.globalAlpha = Math.max(0, p.a); g.fillStyle = p.col; g.fillRect(p.x, p.y, p.s, p.s); });
+      g.globalAlpha = 1;
+      g.restore();
+
+      if (flash > 0) { g.fillStyle = 'rgba(240,201,106,' + flash * 0.14 + ')'; g.fillRect(0, 0, W, H); }
+
+      const tl = TOOLS.find(x => x.id === tool);
+      text(g, tl.name.toUpperCase() + ' — ' + tl.hint, 24, H - 12, 10, '#8fa3b8', 'left', '600');
+      text(g, found.length ? 'LAST: ' + found[found.length - 1].name : 'NO FINDS YET', W - 24, H - 12, 10, '#c9b68e', 'right', '500');
+
       if (done) {
         const a = Math.min(1, reveal * 1.4);
-        g.fillStyle = `rgba(7,10,16,${0.86 * a})`;
-        g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(7,10,16,' + 0.55 * a + ')'; g.fillRect(0, 0, W, H);
         if (reveal > 0.15) {
-          const cx = W / 2, cy = 150;
-          g.save();
-          g.globalAlpha = a;
-          g.fillStyle = '#0e1626'; rr(g, cx - 268, 60, 536, 350, 18); g.fill();
-          g.strokeStyle = 'rgba(143,208,205,.5)'; g.lineWidth = 1.5; g.stroke();
-          text(g, 'NEW SITE RECORDED', cx, 92, 11, '#8fd0cd', 'center', '600');
-          text(g, 'RAKHIGARHI', cx, 126, 30, '#f2e4c6', 'center', '800');
-          text(g, 'GHAGGAR PLAIN · HARYANA · RGR-1 TO RGR-7', cx, 150, 11, '#c9b68e', 'center', '500');
-          // mounds
-          const mounds = [[-150, 210, 54, 22], [-70, 196, 46, 18], [10, 210, 50, 20], [86, 198, 42, 17], [154, 214, 38, 15]];
-          mounds.forEach((m, i) => {
-            g.fillStyle = i % 2 ? '#6b4f33' : '#8a6640';
-            g.beginPath(); g.ellipse(cx + m[0], m[1], m[2], m[3], 0, Math.PI, 0); g.fill();
-            g.fillStyle = 'rgba(0,0,0,.25)';
-            g.beginPath(); g.ellipse(cx + m[0], m[1], m[2], 4, 0, 0, Math.PI * 2); g.fill();
-            text(g, 'RGR-' + (i + 1), cx + m[0], m[1] + 22, 9, '#e8dcc0', 'center', '600');
-          });
-          // cemetery
-          g.fillStyle = '#5a4a34'; g.fillRect(cx + 112, 238, 34, 22);
-          text(g, 'RGR-7', cx + 129, 276, 9, '#f0c96a', 'center', '600');
-          // labels
-          text(g, '5 integrated mounds · 1 cemetery · ~5% excavated', cx, 312, 11, '#c9b68e', 'center', '500');
-          text(g, 'A NEW CITY IS NOW PLAYABLE', cx, 346, 12, '#f0c96a', 'center', '700');
-          text(g, 'Tap to continue', cx, 380, 10, '#8fa3b8', 'center', '500');
+          const cx = W / 2;
+          g.save(); g.globalAlpha = a;
+          g.fillStyle = '#0e1626'; rr(g, cx - 250, 120, 500, 230, 18); g.fill();
+          g.strokeStyle = 'rgba(143,208,205,.55)'; g.lineWidth = 1.5; g.stroke();
+          text(g, 'NEW SITE RECORDED', cx, 154, 11, '#8fd0cd', 'center', '600');
+          text(g, 'RAKHIGARHI', cx, 196, 34, '#f2e4c6', 'center', '800');
+          text(g, 'GHAGGAR PLAIN · HARYANA · THE CITY YOU JUST DUG UP', cx, 220, 10, '#c9b68e', 'center', '500');
+          text(g, sTotal + ' structures · ' + found.length + '/' + FINDS.length + ' finds recorded' + (broken ? ' · ' + broken + ' lost' : ''), cx, 256, 12, '#e8dcc0', 'center', '600');
+          text(g, 'A NEW CITY IS NOW PLAYABLE', cx, 296, 13, '#f0c96a', 'center', '700');
+          text(g, 'Tap to walk its streets', cx, 326, 10, '#8fa3b8', 'center', '500');
           g.restore();
         }
       }
     }
 
-    function key(k) {
-      if (k === 'r') reset();
-    }
-
     reset();
-    return { tick, paint, tap, key };
+    buildDock();
+    refreshDock();
+    return { tick, paint, tap, move, hover: hoverMove, up, key, destroy };
   }
 
   /* ═════════════ LIST + CARDS ═════════════ */
@@ -787,9 +1051,9 @@ window.IVC = window.IVC || {};
       make: LothalSail
     },
     {
-      id: 'dig', title: 'ASI Excavation', tag: 'DIG · 24 SQUARES',
-      blurb: 'Take a trowel to an unexcavated mound. Remove the layers, record the finds, and expose a city that is not on the map yet.',
-      help: 'Tap each square twice: first topsoil, then the occupation layer. Finds are recorded automatically. Clear all 24 squares to reveal the site.',
+      id: 'dig', title: 'ASI Excavation', tag: 'DIG · 6 TOOLS · 112 SQUARES',
+      blurb: 'A whole city lies buried under this mound. Dig it out with shovel, trowel, brush, sieve, ground radar and a JCB — but a careless bucket shatters what the Harappans left behind.',
+      help: 'Pick a tool below the trench (keys 1–6) and tap or drag. Shovel: fast 2×2 but may crack finds. Trowel: slow and safe. Brush: record a find once it shows. Sieve: sparkles reveal nearby finds. GPR (4 charges): ghost-plan of buried walls. JCB (3 charges): clears 3×3 instantly and shatters finds. Uncover every structure to unlock Rakhigarhi.',
       fact: 'By 2020 only about five per cent of Rakhigarhi had been excavated. The largest-known Harappan site is also one of the least understood.',
       make: DigSite
     }
@@ -902,6 +1166,7 @@ window.IVC = window.IVC || {};
     const cv = document.getElementById('gameCanvas');
     cv.width = CW; cv.height = CH;
     IVC.Games.setScore('');
+    if (current && current.destroy) current.destroy();
     current = gm.make();
     current.__gm = gm;
     last = performance.now();
@@ -912,6 +1177,7 @@ window.IVC = window.IVC || {};
 
   function close() {
     activeId = null;
+    if (current && current.destroy) current.destroy();
     current = null;
     if (raf) cancelAnimationFrame(raf);
     raf = null;
@@ -952,12 +1218,15 @@ window.IVC = window.IVC || {};
       IVC.Audio.unlock();
     });
     cv.addEventListener('pointermove', e => {
-      if (!current || !current.move) return;
-      if (e.buttons || e.pointerType === 'touch') {
-        const p = cvPoint(e);
-        current.move(p.x, p.y);
-      }
+      if (!current) return;
+      const p = cvPoint(e);
+      if (current.hover) current.hover(p.x, p.y);
+      if (current.move && (e.buttons || e.pointerType === 'touch')) current.move(p.x, p.y);
     });
+    const release = () => { if (current && current.up) current.up(); };
+    cv.addEventListener('pointerup', release);
+    cv.addEventListener('pointercancel', release);
+    cv.addEventListener('pointerleave', release);
     window.addEventListener('keydown', e => {
       if (!current || !current.key) return;
       current.key(e.key.toLowerCase());

@@ -998,3 +998,75 @@ body.reduce-motion #petCanvas{opacity:.92}
 .city-locked{border-style:dashed;opacity:.92}
 .fi-list{margin:6px 0 0;padding-left:16px;display:grid;gap:4px;font-size:.8rem}
 .fi-list li::marker{color:var(--gold)}
+
+/* ═══ NIGHT SKY ═══ */
+body.in-city #petCanvas{display:none!important}
+[data-theme="night"] body{
+  background:
+    radial-gradient(520px 520px at 88% -4%, rgba(255,240,200,.16), transparent 62%),
+    radial-gradient(1000px 520px at 10% 10%, rgba(88,201,181,.08), transparent 70%),
+    linear-gradient(180deg,#060a14 0%,#0b111d 38%,#0b111d 100%);
+}
+[data-theme="night"] body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.9;
+  background-image:
+    radial-gradient(1.4px 1.4px at 8% 12%,#fff8e0,transparent 60%),
+    radial-gradient(1px 1px at 17% 31%,#cfe6ff,transparent 60%),
+    radial-gradient(1.6px 1.6px at 26% 7%,#fff8e0,transparent 60%),
+    radial-gradient(1px 1px at 34% 22%,#fff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 43% 14%,#ffe9b0,transparent 60%),
+    radial-gradient(1px 1px at 52% 36%,#cfe6ff,transparent 60%),
+    radial-gradient(1.5px 1.5px at 61% 9%,#fff8e0,transparent 60%),
+    radial-gradient(1px 1px at 69% 27%,#fff,transparent 60%),
+    radial-gradient(1.3px 1.3px at 77% 16%,#cfe6ff,transparent 60%),
+    radial-gradient(1px 1px at 85% 41%,#fff8e0,transparent 60%),
+    radial-gradient(1.6px 1.6px at 93% 20%,#fff,transparent 60%),
+    radial-gradient(1px 1px at 4% 52%,#cfe6ff,transparent 60%),
+    radial-gradient(1px 1px at 47% 58%,#fff8e0,transparent 60%),
+    radial-gradient(1.2px 1.2px at 96% 63%,#fff,transparent 60%);
+  animation:starTwinkle 5s ease-in-out infinite alternate;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 55%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 55%,transparent 100%);
+}
+@keyframes starTwinkle{from{opacity:.55}to{opacity:1}}
+body.reduce-motion::before{animation:none}
+[data-theme="night"] .topnav{background:rgba(8,13,24,.82);box-shadow:0 1px 0 rgba(240,201,106,.14),0 14px 30px -18px rgba(0,0,0,.9)}
+[data-theme="night"] .city-card,[data-theme="night"] .game-card,[data-theme="night"] .explore-card{
+  box-shadow:0 0 0 1px rgba(240,201,106,.10),0 18px 40px -22px rgba(0,0,0,.9),0 0 34px -20px rgba(240,201,106,.35);
+}
+[data-theme="night"] .game-canvas-wrap{box-shadow:0 0 0 1px rgba(240,201,106,.18),0 0 40px -14px rgba(88,201,181,.35)}
+[data-theme="night"] .btn-primary,[data-theme="night"] .btn.primary{box-shadow:0 0 22px -6px rgba(224,113,79,.65)}
+
+/* ═══ MOBILE POLISH ═══ */
+@media (max-width:900px){
+  .bottom-nav{padding-bottom:env(safe-area-inset-bottom);min-height:calc(58px + env(safe-area-inset-bottom))}
+  .bottom-nav a,.bottom-nav button{min-height:48px}
+  .game-stage{padding:0 10px 36px}
+  .game-body{gap:12px}
+  .game-bar{position:sticky;top:0;z-index:30;background:var(--bg);padding:8px 0}
+}
+@media (max-width:640px){
+  body{font-size:15px}
+  main,.page-head,.section-head,.hero{padding-left:16px;padding-right:16px}
+  .game-canvas-wrap{border-radius:10px;box-shadow:3px 3px 0 var(--hard);margin:0 -4px}
+  .game-side{padding:12px}
+  .game-help{font-size:.78rem}
+  .dig-dock{position:sticky;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));scroll-snap-type:x proximity}
+  .dig-tool{min-height:54px;scroll-snap-align:start}
+  .dig-tool .dt-ico{font-size:18px}
+  .dig-tool .dt-name{font-size:7px}
+  .btn,.hud-btn,.icon-btn,.seg-btn{min-height:44px}
+  .hud-btn{min-width:38px;min-height:38px}
+  .joystick{bottom:calc(22px + env(safe-area-inset-bottom));left:14px}
+  .action-btn{bottom:calc(34px + env(safe-area-inset-bottom));right:18px;width:64px;height:64px}
+  .toast{max-width:calc(100vw - 24px)}
+  .city-hud{padding-top:calc(10px + env(safe-area-inset-top))}
+}
+@media (max-width:640px) and (orientation:landscape){
+  .joystick{transform:scale(.82);transform-origin:bottom left}
+  .hero{padding-top:14px}
+}
+@media (hover:none){
+  .city-card:hover,.game-card:hover,.explore-card:hover{transform:none}
+}
+html{-webkit-tap-highlight-color:transparent}
+.dig-tool .dt-count{font-family:var(--f-mono);font-size:10px;letter-spacing:0}

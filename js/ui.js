@@ -168,7 +168,8 @@ window.IVC = window.IVC || {};
     world.appendChild(setRow(t('set_companion'), t('set_companion_d'), switchEl('companion')));
     world.appendChild(setRow(t('set_companion_kind'), '', segEl('companionKind', [
       { label: t('companion_dog'), value: 'dog' },
-      { label: t('companion_cat'), value: 'cat' }
+      { label: t('companion_cat'), value: 'cat' },
+      { label: t('companion_smilodon'), value: 'smilodon' }
     ])));
 
     /* sound */
@@ -205,7 +206,7 @@ window.IVC = window.IVC || {};
       } else if (el.classList.contains('set-seg')) {
         const v = IVC.Settings.get(k);
         el.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-        const idx = { lang: ['en', 'hi', 'hing'], theme: ['auto', 'day', 'night'], pixelScale: [1, 1.25, 1.5], companionKind: ['dog', 'cat'] }[k];
+        const idx = { lang: ['en', 'hi', 'hing'], theme: ['auto', 'day', 'night'], pixelScale: [1, 1.25, 1.5], companionKind: ['dog', 'cat', 'smilodon'] }[k];
         if (idx) {
           const i = idx.findIndex(x => String(x) === String(v));
           const btns = el.querySelectorAll('button');

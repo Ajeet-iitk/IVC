@@ -1005,7 +1005,7 @@ window.IVC = window.IVC || {};
 
     draws.forEach(e => {
       if (e.kind === 'companion') {
-        const kind = IVC.Settings.get('companionKind') === 'cat' ? 'cat' : 'dog';
+        const kind = IVC.Settings.get('companionKind') === 'cat' ? 'cat' : 'dog'; // sabre-tooth cub appears as the cursor pet outside cities
         PX.drawAnimal(g, e.x, e.y, kind, e.frame || 0, { scale: 1.05 });
         if (e.say > 0) {
           g.globalAlpha = Math.min(1, e.say);
@@ -1035,24 +1035,16 @@ window.IVC = window.IVC || {};
       }
     });
 
-    // night lighting
+    // lighting: dusk/dawn tint everywhere; at night a dark layer with lantern,
+    // torch and kiln light cut out of it, plus drifting fireflies
     const light = lighting(state.hour);
     if (light.a > 0.001) {
-      g.globalCompositeOperation = 'source-over';
+      const night = light.a > 0.3;
       g.fillStyle = light.color;
-      g.globalAlpha = light.a;
+      g.globalAlpha = night ? light.a * 0.28 : light.a;
       g.fillRect(camX, camY, viewW, viewH);
       g.globalAlpha = 1;
-      // warm windows at night
-      if (light.a > 0.25) {
-        g.globalAlpha = (light.a - 0.25) * 1.4;
-        (state.city.monuments || []).forEach((m, i) => {
-          if (i % 2) return;
-          const x = (m.x + (m.w || 1) / 2) * TILE, y = (m.y + (m.h || 1) / 2) * TILE;
-          px(g, x - 2, y - 2, 4, 3, '#f0c96a');
-        });
-        g.globalAlpha = 1;
-      }
+      if (light.a > 0.22) drawNightLights(g, W, H, camX, camY, z, light);
     }
 
     drawLabels(g, camX, camY, viewW, viewH);
@@ -1065,6 +1057,72 @@ window.IVC = window.IVC || {};
     vg.addColorStop(1, 'rgba(10,6,2,.34)');
     g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
+  }
+
+  /* ───────────── NIGHT LIGHTS ───────────── */
+  let nightCv = null;
+  function drawNightLights(g, W, H, camX, camY, z, light) {
+    if (!nightCv) nightCv = document.createElement('canvas');
+    if (nightCv.width !== W || nightCv.height !== H) { nightCv.width = W; nightCv.height = H; }
+    const n = nightCv.getContext('2d');
+    const depth = Math.min(1, (light.a - 0.22) / 0.34);
+    const t = state.t;
+    n.globalCompositeOperation = 'source-over';
+    n.clearRect(0, 0, W, H);
+    n.fillStyle = '#060c24';
+    n.globalAlpha = 0.62 * depth;
+    n.fillRect(0, 0, W, H);
+    n.globalAlpha = 1;
+    // moonlit blue wash
+    n.globalCompositeOperation = 'source-over';
+    const sources = [];
+    const p = state.player;
+    sources.push({ x: p.x, y: p.y - 8, r: 200, warm: 0.9, flick: 0.04 });
+    if (state.companion) sources.push({ x: state.companion.x, y: state.companion.y - 6, r: 26, warm: 0.3, flick: 0 });
+    (state.city.monuments || []).forEach((m, i) => {
+      sources.push({ x: (m.x + (m.w || 1) / 2) * TILE, y: (m.y + (m.h || 1) / 2) * TILE, r: 90 + (m.w || 1) * 6, warm: 1, flick: 0.1, seed: i });
+    });
+    (state.render.smoke || []).forEach(s => sources.push({ x: s.x, y: s.y + 6, r: 44, warm: 1, flick: 0.14, seed: s.x }));
+    n.globalCompositeOperation = 'destination-out';
+    sources.forEach(s => {
+      const sx = (s.x - camX) * z, sy = (s.y - camY) * z;
+      const r = s.r * z * (1 + Math.sin(t * 9 + (s.seed || 0)) * s.flick);
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      const gr = n.createRadialGradient(sx, sy, r * 0.05, sx, sy, r);
+      gr.addColorStop(0, 'rgba(0,0,0,1)');
+      gr.addColorStop(0.45, 'rgba(0,0,0,0.8)');
+      gr.addColorStop(0.75, 'rgba(0,0,0,0.3)');
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      n.fillStyle = gr; n.beginPath(); n.arc(sx, sy, r, 0, Math.PI * 2); n.fill();
+    });
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(nightCv, 0, 0);
+    // warm additive glow where the light falls
+    g.globalCompositeOperation = 'lighter';
+    sources.forEach(s => {
+      const sx = (s.x - camX) * z, sy = (s.y - camY) * z;
+      const r = s.r * z * 0.8 * (1 + Math.sin(t * 9 + (s.seed || 0)) * s.flick);
+      if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
+      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r);
+      gr.addColorStop(0, 'rgba(255,176,84,' + (0.20 * s.warm * depth) + ')');
+      gr.addColorStop(1, 'rgba(255,176,84,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, r, 0, Math.PI * 2); g.fill();
+    });
+    // fireflies
+    if (!document.body.classList.contains('reduce-motion')) {
+      for (let i = 0; i < 18; i++) {
+        const fx = ((i * 137.5 + Math.sin(t * 0.3 + i) * 40 + t * (6 + i % 5)) % (W + 40)) - 20;
+        const fy = ((i * 91.3 + Math.cos(t * 0.4 + i * 2) * 30) % H + H) % H;
+        const blink = Math.max(0, Math.sin(t * 1.7 + i * 1.9));
+        if (blink < 0.05) continue;
+        const gr = g.createRadialGradient(fx, fy, 0, fx, fy, 9);
+        gr.addColorStop(0, 'rgba(200,255,150,' + (0.85 * blink * depth) + ')');
+        gr.addColorStop(1, 'rgba(200,255,150,0)');
+        g.fillStyle = gr; g.fillRect(fx - 9, fy - 9, 18, 18);
+      }
+    }
+    g.restore();
   }
 
   function drawArtefact(g, e) {

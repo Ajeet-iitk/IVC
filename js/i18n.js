@@ -197,9 +197,10 @@ window.IVC = window.IVC || {};
     set_sync: { en: 'Sync UI to city clock', hi: 'UI को शहर की घड़ी से जोड़ें', hing: 'UI ko city clock se sync karo' },
     set_sync_d: { en: 'The website theme follows the in-city time of day.', hi: 'साइट का रूप शहर के समय के साथ बदले।', hing: 'Website theme city time follow kare.' },
     set_companion: { en: 'Animal companion', hi: 'पशु साथी', hing: 'Animal companion' },
-    set_companion_d: { en: 'A dog or cat follows you through every city.', hi: 'एक कुत्ता या बिल्ली हर शहर में आपके साथ चलेगा।', hing: 'Ek dog ya cat har city mein tumhare saath chalega.' },
+    set_companion_d: { en: 'A dog, cat or prehistoric sabre-tooth cub follows your cursor everywhere.', hi: 'एक कुत्ता, बिल्ली या प्रागैतिहासिक शावक हर जगह आपके कर्सर के पीछे चलेगा।', hing: 'Ek dog, cat ya prehistoric cub har jagah tumhare cursor ke peeche chalega.' },
     set_companion_kind: { en: 'Companion', hi: 'साथी', hing: 'Companion' },
     companion_dog: { en: 'Dog · Sheru', hi: 'कुत्ता · शेरू', hing: 'Dog · Sheru' },
+    companion_smilodon: { en: 'Sabre-tooth cub · Dantu', hi: 'सेबर-टूथ शावक · दंतु', hing: 'Sabre-tooth cub · Dantu' },
     companion_cat: { en: 'Cat · Billo', hi: 'बिल्ली · बिल्लो', hing: 'Cat · Billo' },
 
     /* museum */    nav_museum: { en: 'Museum', hi: 'संग्रहालय', hing: 'Museum' },
