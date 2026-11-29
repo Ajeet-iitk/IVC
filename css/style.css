@@ -1075,3 +1075,113 @@ html{-webkit-tap-highlight-color:transparent}
   border:2px solid var(--line);background:var(--glass);font-size:20px;line-height:1;display:grid;place-items:center;
   box-shadow:0 6px 16px rgba(0,0,0,.3);backdrop-filter:blur(8px)}
 body.in-city #petFarBtn,body.in-game #petFarBtn{display:none}
+
+/* ═══════════════════════════════════════════════════════════════
+   HOME — INDUS-VALLEY STYLING (seals, brick courses, script signs)
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --brick-a:#b5623f;--brick-b:#8f4a31;--clay:#d9b384;
+  /* a strip of Indus-script-like signs: fish · jar · comb · sun · man · pipal leaf · zigzag */
+  --signs:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='28' viewBox='0 0 280 28' fill='none' stroke='%23b5623f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 14c5-8 13-8 18 0-5 8-13 8-18 0zM22 14l6-5v10z'/%3E%3Cpath d='M48 5h12M50 5c-3 8-3 14 2 18h4c5-4 5-10 2-18M54 9v10'/%3E%3Cpath d='M80 22V6M86 22V6M92 22V6M98 22V6M78 22h22'/%3E%3Ccircle cx='128' cy='14' r='5'/%3E%3Cpath d='M128 3v4M128 21v4M117 14h4M135 14h4M120 6l3 3M136 6l-3 3M120 22l3-3M136 22l-3-3'/%3E%3Cpath d='M158 5a3 3 0 100 .1M158 10v8M152 13h12M158 18l-5 6M158 18l5 6'/%3E%3Cpath d='M186 24c-8-4-8-14 0-20 8 6 8 16 0 20zM186 8v16'/%3E%3Cpath d='M208 20l6-12 6 12 6-12 6 12 6-12'/%3E%3Cpath d='M250 6l12 8-12 8M262 6l12 8-12 8' opacity='.8'/%3E%3C/svg%3E");
+  --brick-course:
+    repeating-linear-gradient(90deg,transparent 0 31px,rgba(40,18,8,.28) 31px 33px),
+    linear-gradient(180deg,var(--brick-a) 0 47%,rgba(40,18,8,.35) 47% 53%,var(--brick-b) 53% 100%);
+}
+[data-theme="night"]{--brick-a:#8a4a33;--brick-b:#6b3826;--clay:#a9855d}
+
+/* sun-baked hero wall with faint brick + grid-plan texture and a rising sun disc */
+.hero{position:relative;isolation:isolate}
+.hero::after{
+  content:"";position:absolute;z-index:-1;right:-6%;top:-8%;width:min(560px,60vw);aspect-ratio:1;border-radius:50%;pointer-events:none;
+  background:
+    radial-gradient(circle,color-mix(in srgb,var(--gold) 34%,transparent) 0 30%,transparent 31%),
+    repeating-radial-gradient(circle,color-mix(in srgb,var(--gold) 22%,transparent) 0 2px,transparent 2px 22px);
+  -webkit-mask-image:radial-gradient(circle,#000 30%,transparent 72%);mask-image:radial-gradient(circle,#000 30%,transparent 72%);
+  opacity:.55;animation:sunSpin 90s linear infinite;
+}
+@keyframes sunSpin{to{transform:rotate(360deg)}}
+body.reduce-motion .hero::after{animation:none}
+
+/* eyebrow gets a script-sign flanking pair */
+.hero .eyebrow::before,.hero .eyebrow::after{
+  content:"";display:inline-block;width:46px;height:16px;background:var(--signs) 0 50%/auto 16px no-repeat;opacity:.75;
+}
+.hero .eyebrow::after{background-position:-98px 50%;transform:scaleX(-1)}
+
+/* the word "Indus" carved like a steatite seal impression */
+.accent-word{
+  position:relative;display:inline-block;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 100%,#fff 0%),color-mix(in srgb,var(--accent) 78%,#000));
+  -webkit-background-clip:text;background-clip:text;
+  text-shadow:0 1px 0 rgba(255,235,200,.35),0 -1px 0 rgba(40,15,6,.3);
+  letter-spacing:.02em;
+}
+.hero h1 .accent-word::after{
+  content:"";position:absolute;left:0;right:0;bottom:-.08em;height:.14em;
+  background:var(--brick-course);background-size:34px 100%,100% 100%;opacity:.85;
+}
+.hero h1 span.accent-word{display:block}
+
+/* script strip above the stats */
+.hero-stats{position:relative;border-top:0;padding-top:34px}
+.hero-stats::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:28px;background:var(--signs) 0 50%/auto 26px repeat-x;opacity:.55;
+}
+
+/* the live scene becomes a stamped seal */
+.pixel-frame{
+  border-radius:10px 10px 10px 10px;position:relative;
+  outline:3px solid color-mix(in srgb,var(--brick-a) 70%,transparent);outline-offset:6px;
+  box-shadow:0 0 0 2px var(--line),8px 10px 0 var(--hard),inset 0 0 0 3px color-mix(in srgb,var(--clay) 40%,transparent);
+}
+.pixel-frame::before{
+  content:"";position:absolute;left:12px;right:12px;top:-30px;height:22px;background:var(--signs) 0 50%/auto 20px repeat-x;opacity:.6;
+}
+.pixel-frame::after{
+  content:"";position:absolute;inset:-12px;border:2px dashed color-mix(in srgb,var(--brick-a) 55%,transparent);border-radius:16px;pointer-events:none;
+}
+.hero-caption{border-top:2px solid color-mix(in srgb,var(--brick-a) 60%,transparent);letter-spacing:.06em}
+
+/* brick-course ribbon replaces the plain ticker borders */
+.ticker{border:0;position:relative;padding:18px 0;background:color-mix(in srgb,var(--clay) 22%,var(--panel))}
+.ticker::before,.ticker::after{content:"";position:absolute;left:0;right:0;height:10px;background:var(--brick-course);background-size:34px 100%,100% 100%;opacity:.9}
+.ticker::before{top:0}.ticker::after{bottom:0}
+
+/* section headings: script sign + brick underline */
+.section-head h2{position:relative;padding-bottom:14px}
+.section-head h2::after{
+  content:"";position:absolute;left:0;bottom:0;width:clamp(120px,22vw,220px);height:8px;
+  background:var(--brick-course);background-size:34px 100%,100% 100%;border-radius:2px;
+}
+.section-head .eyebrow::after{content:"";width:64px;height:14px;margin-left:10px;background:var(--signs) 0 50%/auto 14px no-repeat;opacity:.6}
+
+/* city + explore cards: clay tablets with notched corners and a sign-strip footer */
+.city-card,.explore-card{
+  border-radius:6px;position:relative;
+  background:
+    linear-gradient(135deg,color-mix(in srgb,var(--clay) 18%,transparent),transparent 40%),
+    var(--panel);
+  clip-path:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px));
+}
+.city-card::after,.explore-card::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:6px;height:12px;background:var(--signs) 0 50%/auto 12px repeat-x;opacity:.22;pointer-events:none;
+}
+.city-card:hover::after,.explore-card:hover::after{opacity:.5}
+.city-card .city-enter{border-top:2px dotted color-mix(in srgb,var(--brick-a) 45%,transparent)}
+
+/* fact card as a stone tablet */
+.fact-card{border-radius:4px;border:2px solid var(--line);position:relative;
+  background:repeating-linear-gradient(0deg,transparent 0 28px,color-mix(in srgb,var(--clay) 14%,transparent) 28px 29px),var(--panel)}
+.fact-card::before{content:"";position:absolute;left:14px;right:14px;top:-12px;height:22px;background:var(--signs) 0 50%/auto 20px repeat-x;opacity:.5}
+
+/* night: kiln-lit glow on the seal and carved edges */
+[data-theme="night"] .pixel-frame{box-shadow:0 0 0 2px var(--line),0 0 46px -6px rgba(240,170,80,.45),inset 0 0 0 3px rgba(217,179,132,.2)}
+[data-theme="night"] .accent-word{text-shadow:0 0 18px rgba(224,113,79,.45)}
+
+@media (max-width:640px){
+  .hero::after{right:-30%;top:-4%;opacity:.4}
+  .hero .eyebrow::before,.hero .eyebrow::after{width:30px}
+  .pixel-frame::before{top:-26px}
+  .pixel-frame{outline-offset:4px}
+  .hero-stats{padding-top:32px}
+}
