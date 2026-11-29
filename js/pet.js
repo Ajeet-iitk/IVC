@@ -687,8 +687,11 @@ window.IVC = window.IVC || {};
     if (!active) return;
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now; t += dt;
+    if (document.hidden) { raf = requestAnimationFrame(loop); return; }
     tick(dt);
-    paint();
+    // a resting pup needs far fewer repaints
+    const calm = !task && !pet.moving && !dust.length && !hearts.length && !gems.length && !sparks.length && !pet.say && !(act && act.type !== 'lie');
+    if (!calm || now - (loop.lastPaint || 0) > 70) { loop.lastPaint = now; paint(); }
     raf = requestAnimationFrame(loop);
   }
 

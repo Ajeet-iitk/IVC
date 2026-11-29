@@ -362,6 +362,21 @@ window.IVC = window.IVC || {};
   }
 
   function setupChrome() {
+    // a bullock cart travels the brick road under the nav as you scroll
+    const road = document.querySelector('.nav-road');
+    if (road) {
+      let tick = false;
+      const upd = () => {
+        tick = false;
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const p = Math.min(1, Math.max(0, window.scrollY / max));
+        road.style.setProperty('--p', p.toFixed(4));
+        road.classList.toggle('moving', true);
+        clearTimeout(upd.t); upd.t = setTimeout(() => road.classList.remove('moving'), 160);
+      };
+      window.addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
+      upd();
+    }
     const navToggle = document.getElementById('navToggle');
     const navLinks = document.getElementById('navLinks');
     if (navToggle && navLinks) {

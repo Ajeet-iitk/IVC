@@ -66,6 +66,7 @@
       <span></span><span></span><span></span>
     </button>
   </div>
+  <div class="nav-road" aria-hidden="true"><i class="nav-cart"></i></div>
 </header>
 
 <main id="app">
@@ -365,6 +366,34 @@
       <p data-i18n="decline_sub">The Indus cities were not destroyed in a single war. Explore the competing theories, then stress-test a city through four real shocks.</p>
     </div>
     <div class="decline-intro" id="declineIntro" data-i18n="decline_intro"></div>
+    <div class="valley" id="valley">
+      <div class="valley-head">
+        <div class="eyebrow"><span class="dot"></span><span>THE LIVING VALLEY</span></div>
+        <p>A Bronze Age city does not fall on a date. Drag the river’s edge away from the mounds, tap the clouds, turn the three dials or replay 2600 → 1300 BCE, and watch how long the city holds on.</p>
+      </div>
+      <div class="valley-stage">
+        <canvas id="valleyCanvas" width="960" height="400" aria-label="Interactive diorama of an Indus city and its river valley"></canvas>
+        <div class="valley-hud">
+          <div class="vh-year"><b id="valleyYear">2600</b><span>BCE</span></div>
+          <div class="vh-pop"><span>People</span><b id="valleyPop">40,000</b></div>
+          <div class="vh-vit"><span>City vitality · <em id="valleyStatus">Thriving</em></span><i><u id="valleyBar"></u></i></div>
+        </div>
+        <div class="valley-hint">☝ drag the river’s edge · tap the sky</div>
+        <div class="valley-note" id="valleyNote"></div>
+      </div>
+      <div class="valley-ctrl">
+        <div class="vc-time">
+          <button class="btn btn-primary" id="valleyPlay" type="button">▶ Replay history</button>
+          <div class="vc-slider">
+            <input type="range" id="valleyYearRange" min="0" max="1300" value="0" step="1" aria-label="Year, 2600 to 1300 BCE" />
+            <div class="vc-ticks" id="valleyTicks"></div>
+          </div>
+        </div>
+        <div class="vc-dials" id="valleyDials"></div>
+        <div class="vc-presets" id="valleyPresets"></div>
+      </div>
+      <div class="valley-insight" id="valleyInsight"></div>
+    </div>
     <div class="decline-grid" id="declineTheories"></div>
     <div class="decline-sim" id="declineSim">
       <div class="dsim-head">
@@ -466,6 +495,7 @@
 <script src="js/games.js"></script>
 <script src="js/home.js"></script>
 <script src="js/museum.js"></script>
+<script src="js/valley.js"></script>
 <script src="js/decline.js"></script>
 <script src="js/pet.js"></script>
 <script src="js/ui.js"></script>

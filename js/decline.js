@@ -129,7 +129,11 @@ window.IVC = window.IVC || {};
         <h3>${tr(t.title)}</h3>
         <p>${tr(t.summary)}</p>
         <div class="tc-evidence"><b>Evidence</b><p>${tr(t.evidence)}</p></div>
-        <button class="tc-toggle">Read the evidence</button>`;
+        <div class="tc-actions"><button class="tc-toggle">Read the evidence</button><button class="tc-sim">▶ Show in the valley</button></div>`;
+      card.querySelector('.tc-sim').onclick = () => {
+        const map = { river: [0.95, 0.08, 0.95], monsoon: [0.08, 0.7, 0.95], trade: [0.95, 0.95, 0.06], internal: [0.6, 0.6, 0.5], migration: [0.5, 0.45, 0.45], multi: [0.22, 0.2, 0.18] };
+        if (IVC.Valley) { IVC.Valley.preset(map[t.id] || [0.5, 0.5, 0.5]); const v = document.getElementById('valley'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      };
       card.querySelector('.tc-toggle').onclick = () => {
         card.classList.toggle('open');
         card.querySelector('.tc-toggle').textContent = card.classList.contains('open') ? 'Hide evidence' : 'Read the evidence';
@@ -247,14 +251,17 @@ window.IVC = window.IVC || {};
     active = true;
     buildTheories();
     renderSim();
+    if (IVC.Valley) IVC.Valley.start();
   }
   function stop() {
     active = false;
+    if (IVC.Valley) IVC.Valley.stop();
     timers.forEach(t => clearTimeout(t));
     timers = [];
   }
   function refresh() {
     if (!active) return;
+    if (IVC.Valley) IVC.Valley.refresh();
     buildTheories();
     renderSim();
   }

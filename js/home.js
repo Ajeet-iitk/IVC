@@ -245,11 +245,20 @@ window.IVC = window.IVC || {};
     }
   }
 
+  let heroVisible = true, heroDrawn = 0, heroWired = false;
+  function kickHero() {
+    if (heroRaf || !heroVisible || document.hidden) return;
+    heroLast = performance.now();
+    heroRaf = requestAnimationFrame(heroLoop);
+  }
   function heroLoop(now) {
+    heroRaf = null;
+    if (!heroVisible || document.hidden) return;          // nothing runs when the hero is off-screen
     const dt = Math.min(0.05, (now - heroLast) / 1000 || 0.016);
     heroLast = now;
     heroT += dt;
-    drawHero();
+    const reduce = document.body.classList.contains('reduce-motion');
+    if (now - heroDrawn >= (reduce ? 120 : 40)) { heroDrawn = now; drawHero(); }   // ~25 fps
     heroRaf = requestAnimationFrame(heroLoop);
   }
 
@@ -471,22 +480,34 @@ window.IVC = window.IVC || {};
   function buildExplore() {
     const wrap = document.getElementById('exploreGrid');
     if (!wrap) return;
+    const SVG = {
+      city: '<path d="M5 41V21l9-7 9 7v20M24 41V15l9-7 10 7v26M3 41h42"/><path d="M11 29h6v12h-6zM30 25h6v16h-6z"/>',
+      map: '<circle cx="24" cy="24" r="16"/><path d="M24 6v5M24 37v5M6 24h5M37 24h5"/><path d="M31 17l-4 10-10 4 4-10z"/>',
+      jar: '<path d="M17 7h14M18 7c-1 6-9 9-9 19 0 9 6 15 15 15s15-6 15-15c0-10-8-13-9-19"/><path d="M11 21h26M10 30h28"/>',
+      die: '<rect x="8" y="8" width="32" height="32" rx="4"/><circle cx="17" cy="17" r="2.2"/><circle cx="31" cy="17" r="2.2"/><circle cx="24" cy="24" r="2.2"/><circle cx="17" cy="31" r="2.2"/><circle cx="31" cy="31" r="2.2"/>',
+      seal: '<rect x="7" y="7" width="34" height="34" rx="3"/><path d="M13 31c2-9 9-11 15-11l4-7 1 7c3 1 5 4 5 9M15 31v6M21 31v6M30 31v6M35 31v6"/><path d="M12 13h8M24 13h4"/>',
+      sun: '<circle cx="19" cy="25" r="7"/><path d="M19 11v4M19 35v4M5 25h4M29 25h4M9 15l3 3M29 15l-3 3M9 35l3-3"/><path d="M40 18a9 9 0 11-9 13 7 7 0 009-13z"/>',
+      river: '<path d="M4 15c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 25c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 35c5-5 8 5 14 0s9 5 14 0 8 5 12 0"/>',
+      flute: '<path d="M7 37L36 8l4 4L11 41z"/><circle cx="17" cy="31" r="1.6"/><circle cx="24" cy="24" r="1.6"/><circle cx="31" cy="17" r="1.6"/>'
+    };
     const items = [
-      { ico: '▥', t: 'Walk five cities', d: 'Citadels, granaries, baths, docks and reservoirs — tile by tile, with people, animals and a companion.', tag: 'CANVAS · WASD / JOYSTICK', href: '#/cities' },
-      { ico: '◉', t: 'The subcontinent', d: 'Twenty-nine sites from Shortugai to Daimabad on a pan-and-zoom map with site files.', tag: 'MAP · 29 SITES', href: '#/map' },
-      { ico: '▣', t: 'The museum', d: 'A navigable, labelled gallery of seals, bronzes, beads and the objects that outlived the cities.', tag: 'GALLERY · LABELLED', href: '#/museum' },
-      { ico: '✦', t: 'Five games', d: 'Seal memory, drain rotation, binary weights, a Lothal cargo run and an ASI excavation.', tag: 'PLAY · MOBILE READY', href: '#/games' },
-      { ico: '⌕', t: 'The codex', d: 'Everything you inspect is recorded — artefacts, monuments and 35 hidden details.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
-      { ico: '☀', t: 'Day and night', d: 'A slow sun, warm dusk, lamp-lit nights. Freeze or speed it up in Settings.', tag: 'TIME · SMOOTH', href: '#/settings' },
-      { ico: '♨', t: 'How cities end', d: 'River shifts, monsoon failure and trade collapse — then stress-test a city through four shocks.', tag: 'THEORY · PLAYABLE', href: '#/decline' },
-      { ico: '♪', t: 'Procedural sound', d: 'Tanpura, flute and tabla synthesised live. No audio files, three soundtracks.', tag: 'AUDIO · LIVE', href: '#/settings' }
+      { svg: 'city', ac: '#b5623f', t: 'Walk five cities', d: 'Citadels, granaries, baths, docks and reservoirs — tile by tile, now in 3D with a camera you can rotate.', tag: 'WASD · 3 CAMERAS', href: '#/cities' },
+      { svg: 'map', ac: '#3f8f9c', t: 'The subcontinent', d: 'Twenty-nine sites from Shortugai to Daimabad on a pan-and-zoom map with site files.', tag: 'MAP · 29 SITES', href: '#/map' },
+      { svg: 'jar', ac: '#9a4f33', t: 'The museum', d: 'A navigable, labelled gallery of seals, bronzes, beads and the objects that outlived the cities.', tag: 'GALLERY · LABELLED', href: '#/museum' },
+      { svg: 'die', ac: '#d8a94a', t: 'Six games', d: 'Seal memory, drain rotation, binary weights, a Lothal cargo run and a buried-city excavation.', tag: 'PLAY · MOBILE READY', href: '#/games' },
+      { svg: 'seal', ac: '#5f4a8a', t: 'The codex', d: 'Everything you inspect is recorded — artefacts, monuments and 35 hidden details.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
+      { svg: 'sun', ac: '#c9843a', t: 'Day and night', d: 'A slow sun, warm dusk and lantern-lit nights with fireflies. Freeze or speed it up.', tag: 'TIME · SMOOTH', href: '#/settings' },
+      { svg: 'river', ac: '#2f7580', t: 'How cities end', d: 'An interactive valley: drag the river away, dim the monsoon, cut the trade — and watch a city empty.', tag: 'LIVING DIORAMA', href: '#/decline' },
+      { svg: 'flute', ac: '#8a9a5b', t: 'Procedural sound', d: 'Tanpura, flute and tabla synthesised live. No audio files, three soundtracks.', tag: 'AUDIO · LIVE', href: '#/settings' }
     ];
-    wrap.innerHTML = items.map(it => `
-      <a class="explore-card" href="${it.href}">
-        <div class="explore-ico">${it.ico}</div>
+    wrap.innerHTML = items.map((it, i) => `
+      <a class="ivc-card" href="${it.href}" style="--ac:${it.ac}">
+        <span class="ivc-tally" aria-hidden="true">${'<i></i>'.repeat(i % 5 + 1)}</span>
+        <span class="ivc-seal" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${SVG[it.svg]}</svg></span>
         <h4>${it.t}</h4>
         <p>${it.d}</p>
-        <span class="ec-tag">${it.tag}</span>
+        <span class="ivc-tag">${it.tag}</span>
+        <span class="ivc-bricks" aria-hidden="true"></span>
       </a>`).join('');
   }
 
@@ -529,12 +550,18 @@ window.IVC = window.IVC || {};
     const sg = document.getElementById('statGames');
     if (sg && IVC.Games && IVC.Games.GAMES) sg.textContent = IVC.Games.GAMES.length;
 
-    if (!heroRaf) {
-      heroLast = performance.now();
-      heroRaf = requestAnimationFrame(heroLoop);
+    if (!heroWired) {
+      heroWired = true;
+      const scene = document.getElementById('homeScene');
+      if (scene && 'IntersectionObserver' in window) {
+        new IntersectionObserver(es => { heroVisible = es[0].isIntersecting; if (heroVisible) kickHero(); }).observe(scene);
+      }
+      document.addEventListener('visibilitychange', kickHero);
     }
+    kickHero();
     const cap = document.getElementById('homeCaption');
-    if (cap) {
+    if (cap && !cap.dataset.rot) {
+      cap.dataset.rot = '1';
       const caps = [
         'Mohenjo-daro · Lower Town', 'Harappa · Citadel Mound', 'Dholavira · Eastern Stepwell',
         'Lothal · The Dock Basin', 'Rakhigarhi · Mound RGR-1'
