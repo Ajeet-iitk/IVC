@@ -611,7 +611,7 @@ window.IVC = window.IVC || {};
     c.hop = 1; c.act = null; c.wander = null;
     const k = petKind();
     petSay(c, k === 'cat' ? 'Purr…' : k === 'smilodon' ? 'Mrrow!' : 'Woof!', 1.4);
-    IVC.Audio.play(k === 'cat' ? 'purr' : k === 'smilodon' ? 'roar' : 'bark');
+    IVC.Audio.play(k === 'cat' ? 'purr' : k === 'smilodon' ? 'roar' : 'whine');   // the recorded whimper
   }
   function startCompanionAct(c) {
     const W_ = [['scratch', 3], ['yawn', 2], ['sniff', 3], ['shake', 2], ['hop', 2], ['look', 3], ['lie', c.playerIdle > 6 && c.idleT > 6 ? 3 : 0], ['bark', 1]];

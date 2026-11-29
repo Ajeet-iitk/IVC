@@ -186,18 +186,26 @@ window.IVC = window.IVC || {};
 
   function onDown(e) {
     if (!enabled()) return;
+    // is the pointer on the pup itself? (generous box so small touches still count)
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const sc = coarse ? 1.2 : 1.5, padX = coarse ? 10 : 5;
+    const onPup = pet.ready && Math.abs(e.clientX - pet.x) < 14 * sc + padX && e.clientY > pet.y - 24 * sc - padX && e.clientY < pet.y + 8 + padX;
     onMove(e);
     clearTimeout(pressTimer);
+    if (onPup) {
+      pressPos = null;
+      act = null; wander = null; resting = true;
+      pet.hop = 1; pet.say = 1.6;
+      pet.sayText = isDog(kind()) ? '*whimper*' : speech(kind());
+      play(isDog(kind()) ? 'whine' : kind() === 'cat' ? 'purr' : 'roar');      // dogs answer with the recorded whimper
+      for (let i = 0; i < 5; i++) {
+        hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 30, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 12 });
+      }
+      return;
+    }
     if (!ignoreTarget(e.target) && !task) {
       pressPos = { x: e.clientX, y: e.clientY };
       pressTimer = setTimeout(() => { if (pressPos) { startDig(pressPos.x, pressPos.y); pressPos = null; } }, 650);
-    }
-    pet.hop = 1;
-    pet.say = 1.1;
-    pet.sayText = speech(kind());
-    if (IVC.Audio) IVC.Audio.play(isDog(kind()) ? 'bark' : kind() === 'cat' ? 'purr' : 'roar');
-    for (let i = 0; i < 4; i++) {
-      hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 12 });
     }
   }
 
