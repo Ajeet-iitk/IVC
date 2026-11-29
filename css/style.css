@@ -2188,3 +2188,18 @@ html.theming body,html.theming .topnav,html.theming .panel,html.theming .city-ca
   .torch.lit .t-flame{filter:none}
   .fire-veil{display:none!important}
 }
+
+/* ═══ SOOT: torches leave a black smear on the wall above them (visible by day, hidden behind the flame at night) ═══ */
+.t-soot{position:absolute;left:50%;bottom:118px;width:46px;height:118px;margin-left:-23px;pointer-events:none;visibility:visible;opacity:var(--soot,.4);
+  background:
+    radial-gradient(ellipse 34% 14% at 50% 97%,rgba(18,12,8,.85),transparent 80%),
+    radial-gradient(ellipse 44% 46% at 50% 82%,rgba(28,20,14,.6),rgba(28,20,14,.26) 55%,transparent 80%),
+    radial-gradient(ellipse 30% 38% at 42% 52%,rgba(24,17,12,.34),transparent 72%),
+    radial-gradient(ellipse 22% 30% at 60% 30%,rgba(24,17,12,.22),transparent 72%),
+    radial-gradient(ellipse 14% 22% at 48% 10%,rgba(24,17,12,.14),transparent 75%);
+  -webkit-mask-image:linear-gradient(0deg,#000 40%,rgba(0,0,0,.75) 70%,transparent 100%);mask-image:linear-gradient(0deg,#000 40%,rgba(0,0,0,.75) 70%,transparent 100%)}
+/* by day the torches themselves are not drawn, but the wall remembers them */
+.torch{opacity:1}
+.torch .t-glow,.torch .t-pole,.torch .t-head,.torch .t-flame,.torch .t-ember,.torch .t-smoke{visibility:inherit}
+.torch.idle .t-soot{visibility:hidden}
+[data-theme="night"] .t-soot{opacity:calc(var(--soot,.4) * .55)}

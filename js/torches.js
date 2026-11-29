@@ -10,7 +10,7 @@ window.IVC = window.IVC || {};
   const SIZES = [0.74, 0.86, 0.68, 0.8, 0.72];
 
   function torchHTML() {
-    return '<span class="t-glow"></span>' +
+    return '<span class="t-soot"></span><span class="t-glow"></span>' +
       '<span class="t-pole"><i class="k k1"></i><i class="k k2"></i><i class="k k3"></i></span>' +
       '<span class="t-head"><i></i><i></i><i></i></span>' +
       '<span class="t-flame"><i class="f f1"></i><i class="f f2"></i><i class="f f3"></i><i class="f f4"></i></span>' +
@@ -115,11 +115,20 @@ window.IVC = window.IVC || {};
     if (lastTheme === night) return;
     const first = lastTheme === null;
     lastTheme = night;
-    if (night) ignite(!first && !initial); else snuff(!first && !initial);
+    if (night) { ignite(!first && !initial); setSoot(sootLevel() + 0.05); } else snuff(!first && !initial);
     if (!first) sweep(night);
   }
 
+  // an easter egg: the longer you let the torches burn, the blacker the wall above them gets (remembered between visits)
+  function sootLevel() { try { return Math.max(0, Math.min(1, parseFloat(localStorage.getItem('ivc.soot')) || 0)); } catch (e) { return 0; } }
+  function setSoot(v) {
+    v = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem('ivc.soot', String(v.toFixed(3))); } catch (e) {}
+    document.documentElement.style.setProperty('--soot', (0.32 + 0.68 * v).toFixed(3));
+  }
   function init() {
+    setSoot(sootLevel());
+    setInterval(() => { if (isNight() && !document.hidden) setSoot(sootLevel() + 0.012); }, 20000);
     build();
     apply(true);
     new MutationObserver(() => apply(false)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
