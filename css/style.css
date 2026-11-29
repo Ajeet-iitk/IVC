@@ -1960,11 +1960,11 @@ main,.screen,.hero,.section-wrap,.site-footer{overflow-x:clip}
    FIRELIGHT — wooden torches at night, only sun and fire in the Bronze Age
    ═══════════════════════════════════════════════════════════════ */
 .torch{
-  position:fixed;top:var(--y,30vh);width:46px;height:170px;z-index:35;pointer-events:none;
-  transform:translateY(-50%) scale(var(--s,1));transform-origin:50% 60%;
+  position:absolute;top:var(--y,300px);width:40px;height:150px;z-index:35;pointer-events:none;
+  transform:translateY(-100%) rotate(var(--tilt,0deg)) scale(var(--s,.8));transform-origin:50% 100%;
   opacity:.34;filter:saturate(.55) brightness(.9);transition:opacity 1.2s ease,filter 1.2s ease;
 }
-.torch-l{left:-16px}.torch-r{right:-16px}
+.torch-l{left:-6px}.torch-r{right:-6px}
 [data-theme="night"] .torch{opacity:1;filter:none}
 body.in-city .torch,body.in-city .fire-veil,body.in-game .torch,body.in-game .fire-veil{display:none}
 
@@ -2023,14 +2023,7 @@ body.in-city .torch,body.in-city .fire-veil,body.in-game .torch,body.in-game .fi
 
 /* night veil: the page is dark and the torches carve warm pools out of it */
 .fire-veil{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity 1.6s ease;
-  background:
-    radial-gradient(520px 520px at 0% 20vh,rgba(255,150,60,.13),transparent 70%),
-    radial-gradient(560px 560px at 0% 52vh,rgba(255,140,50,.14),transparent 70%),
-    radial-gradient(520px 520px at 0% 80vh,rgba(255,150,60,.12),transparent 70%),
-    radial-gradient(520px 520px at 100% 14vh,rgba(255,150,60,.12),transparent 70%),
-    radial-gradient(560px 560px at 100% 46vh,rgba(255,140,50,.14),transparent 70%),
-    radial-gradient(520px 520px at 100% 78vh,rgba(255,150,60,.12),transparent 70%),
-    radial-gradient(130% 110% at 50% 45%,transparent 45%,rgba(10,4,1,.34) 100%)}
+  background:radial-gradient(130% 110% at 50% 45%,transparent 50%,rgba(10,4,1,.32) 100%)}
 .fire-veil.on{opacity:1;animation:veilFlick 3.1s ease-in-out infinite}
 @keyframes veilFlick{0%,100%{opacity:.88}30%{opacity:1}60%{opacity:.82}80%{opacity:.96}}
 
@@ -2115,3 +2108,7 @@ body.reduce-motion .t-flame .f,body.reduce-motion .t-ember,body.reduce-motion .t
 .game-card canvas{margin-top:9px;border-bottom:3px solid color-mix(in srgb,var(--brick-a) 55%,transparent)}
 [data-theme="night"] .game-card{background:#0f1829}
 .game-side{border-radius:2px;position:relative}
+
+/* torches: small, leaning inwards, set into the page */
+.t-glow{width:300px;height:300px;margin-left:-150px;bottom:112px}
+@media (max-width:640px){.torch{--s:.6}.t-glow{width:220px;height:220px;margin-left:-110px}}

@@ -6,12 +6,8 @@
    ═══════════════════════════════════════════════════════════════ */
 window.IVC = window.IVC || {};
 (function (IVC) {
-  // side, height (vh), size, shown on phones?
-  const TORCHES = [
-    { side: 'l', y: 20, s: 1.0, m: true }, { side: 'l', y: 52, s: 1.25, m: false }, { side: 'l', y: 80, s: 0.9, m: false },
-    { side: 'r', y: 14, s: 0.9, m: false }, { side: 'r', y: 46, s: 1.2, m: true }, { side: 'r', y: 78, s: 1.0, m: false }
-  ];
-  let els = [], veil = null, wash = null, lastTheme = null, timers = [];
+  let els = [], veil = null, wash = null, lastTheme = null, timers = [], lastH = 0;
+  const SIZES = [0.74, 0.86, 0.68, 0.8, 0.72];
 
   function torchHTML() {
     return '<span class="t-glow"></span>' +
@@ -22,22 +18,38 @@ window.IVC = window.IVC || {};
       '<span class="t-smoke s1"></span><span class="t-smoke s2"></span>';
   }
 
+  function makeTorch() {
+    const el = document.createElement('div');
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = torchHTML();
+    document.body.appendChild(el);
+    return el;
+  }
+
+  // torches are part of the page (they scroll with it), set at different heights down both edges and leaning inwards
+  function layout() {
+    const h = Math.max(document.documentElement.scrollHeight, window.innerHeight);
+    const phone = window.innerWidth < 640, gap = phone ? 640 : 470;
+    const n = Math.max(2, Math.min(18, Math.floor((h - 160) / gap)));
+    while (els.length < n) { const el = makeTorch(); if (isNight()) { el.classList.add('lit'); } els.push(el); }
+    while (els.length > n) { const el = els.pop(); el.remove(); }
+    els.forEach((el, i) => {
+      const side = i % 2 ? 'r' : 'l', s = SIZES[i % SIZES.length], tilt = 5 + (i * 7) % 5;     // 5–9 degrees
+      const base = 170 + i * gap + ((i * 53) % 90);
+      el.className = 'torch torch-' + side + (i % 2 === 0 ? ' keep-m' : '') + (el.classList.contains('lit') ? ' lit' : '') + (el.classList.contains('out') ? ' out' : '');
+      el.style.cssText = '--y:' + Math.min(base, h - 40) + 'px;--s:' + s + ';--tilt:' + (side === 'l' ? tilt : -tilt) + 'deg;--d:' + (i * 0.37).toFixed(2) + 's';
+    });
+    lastH = h;
+  }
+
   function build() {
-    if (els.length) return;
+    if (veil) return;
     veil = document.createElement('div'); veil.className = 'fire-veil'; veil.setAttribute('aria-hidden', 'true');
     document.body.appendChild(veil);
     wash = document.createElement('div'); wash.className = 'sky-wash'; wash.setAttribute('aria-hidden', 'true');
     wash.innerHTML = '<i class="sw-sun"></i><i class="sw-moon"></i><i class="sw-stars"></i>';
     document.body.appendChild(wash);
-    TORCHES.forEach((c, i) => {
-      const el = document.createElement('div');
-      el.className = 'torch torch-' + c.side + (c.m ? ' keep-m' : '');
-      el.setAttribute('aria-hidden', 'true');
-      el.style.cssText = '--y:' + c.y + 'vh;--s:' + c.s + ';--d:' + (i * 0.37).toFixed(2) + 's';
-      el.innerHTML = torchHTML();
-      document.body.appendChild(el);
-      els.push(el);
-    });
+    layout();
   }
 
   function isNight() { return document.documentElement.dataset.theme === 'night'; }
@@ -86,6 +98,9 @@ window.IVC = window.IVC || {};
     build();
     apply(true);
     new MutationObserver(() => apply(false)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', () => layout());
+    window.addEventListener('hashchange', () => setTimeout(layout, 500));
+    setInterval(() => { const h = Math.max(document.documentElement.scrollHeight, window.innerHeight); if (Math.abs(h - lastH) > 60) layout(); }, 1500);
   }
 
   IVC.Torches = { init };

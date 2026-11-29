@@ -1376,7 +1376,12 @@ window.IVC = window.IVC || {};
         flame(q.x, q.y - 16 * z * 0.5, z * 0.62, i * 3 + k, true);
       });
     });
-    { const p = state.player, q = project(p.x + 7, p.y - 4); flame(q.x, q.y - 20 * z * 0.5, z * 0.5, 7, true); }
+    { // the explorer's own torch: held at the hip and leaning slightly outwards, same wooden pole and layered flame
+      const p = state.player, q = project(p.x + (p.dir === 'left' ? -8 : 8), p.y - 6), lean = p.dir === 'left' ? -0.2 : 0.2;
+      g.save(); g.translate(q.x, q.y); g.rotate(lean);
+      flame(0, -6 * z, z * 0.82, 7, true);
+      g.restore();
+    }
     g.restore();
   }
 
