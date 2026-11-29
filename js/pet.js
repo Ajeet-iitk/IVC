@@ -18,7 +18,7 @@ window.IVC = window.IVC || {};
   };
   let pointer = { x: 0, y: 0, seen: false };
   let dust = [], hearts = [], gems = [];
-  let sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
+  let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
 
   const GEMS = [
@@ -35,11 +35,23 @@ window.IVC = window.IVC || {};
   function play(n) { if (IVC.Audio) IVC.Audio.play(n); }
   function ignoreTarget(el) { return !el || !el.closest || el.closest('button,a,input,select,textarea,label,#gameCanvas,#worldCanvas,.modal'); }
 
-  function throwStick(x, y) {
+  function throwStick(x, y, far) {
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
-    stick = { fx: pet.x, fy: pet.y - 20, tx: x, ty: y, t: 0, x: pet.x, y: pet.y - 20, rot: 0, landed: false };
-    task = { type: 'fetch', stage: 'fly', age: 0 };
-    say('Stick?!', 0.9); play('yip');
+    if (far) {
+      // launch it as far across the screen as it will go, in the direction of the cursor
+      let dx = x - pet.x, dy = y - pet.y, len = Math.hypot(dx, dy);
+      if (len < 30) { const a = Math.random() * Math.PI * 2; dx = Math.cos(a); dy = Math.sin(a) * 0.6; len = Math.hypot(dx, dy); }
+      dx /= len; dy /= len;
+      let m = 1e9;
+      const pad = 36;
+      if (dx > 0) m = Math.min(m, (W - pad - pet.x) / dx); else if (dx < 0) m = Math.min(m, (pad - pet.x) / dx);
+      if (dy > 0) m = Math.min(m, (H - pad - pet.y) / dy); else if (dy < 0) m = Math.min(m, (pad + 40 - pet.y) / dy);
+      m = Math.max(120, m * (0.88 + Math.random() * 0.12));
+      x = pet.x + dx * m; y = pet.y + dy * m;
+    }
+    stick = { far: !!far, dur: far ? 1.25 : 0.8, arc: far ? 190 : 90, fx: pet.x, fy: pet.y - 20, tx: x, ty: y, t: 0, x: pet.x, y: pet.y - 20, rot: 0, landed: false };
+    task = { type: 'fetch', stage: 'fly', age: 0, far: !!far };
+    say(far ? 'Whoa, far!' : 'Stick?!', 0.9); play(far ? 'happy' : 'yip');
   }
   function startDig(x, y) {
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
@@ -82,7 +94,7 @@ window.IVC = window.IVC || {};
     if (hinted || !enabled()) return;
     hinted = true;
     try { if (localStorage.getItem('ivc.pet.hint')) return; localStorage.setItem('ivc.pet.hint', '1'); } catch (e) {}
-    setTimeout(() => toast('Tip: double-click to throw a stick (F) · press and hold to make your pup dig for treasure (G)'), 5000);
+    setTimeout(() => toast('Tip: double-click to throw a stick (F), Shift+double-click or T to throw it far · press and hold to make your pup dig for treasure (G)'), 5000);
   }
 
   const COL = {
@@ -216,13 +228,13 @@ window.IVC = window.IVC || {};
 
     if (task) {
       task.age += dt;
-      if (task.age > 14) { task = null; stick = null; carrying = false; }
+      if (task.age > (task.far ? 24 : 14)) { task = null; stick = null; carrying = false; }
     }
     if (task && task.type === 'fetch') {
       if (task.stage === 'fly') {
-        stick.t = Math.min(1, stick.t + dt / 0.8);
+        stick.t = Math.min(1, stick.t + dt / stick.dur);
         stick.x = stick.fx + (stick.tx - stick.fx) * stick.t;
-        stick.y = stick.fy + (stick.ty - stick.fy) * stick.t - Math.sin(stick.t * Math.PI) * 90;
+        stick.y = stick.fy + (stick.ty - stick.fy) * stick.t - Math.sin(stick.t * Math.PI) * stick.arc;
         stick.rot += dt * 14;
         if (stick.t >= 1) { stick.landed = true; stick.lt = 0; task.stage = 'run'; play('tap'); }
       } else if (task.stage === 'run') {
@@ -230,13 +242,14 @@ window.IVC = window.IVC || {};
         if (dist < 22) { task.stage = 'return'; carrying = true; stick = null; say('Got it!', 1); play('yap'); }
       } else if (task.stage === 'return') {
         if (dist < 46) {
-          carrying = false; task = null; pet.hop = 1;
+          lastFar = !!task.far; carrying = false; task = null; pet.hop = 1;
           const now = performance.now();
           streak = (now - lastFetch < 25000) ? streak + 1 : 1;
           lastFetch = now;
           let total = 0;
           try { total = (+localStorage.getItem('ivc.pet.fetches') || 0) + 1; localStorage.setItem('ivc.pet.fetches', String(total)); } catch (e) {}
           const lines = ['Good boy!', 'Again!', 'Zoomies!', 'So fast!', 'More?!'];
+          if (task === null && lastFar) { streak += 1; toast('Long-range fetch! +1 streak'); }
           say(streak > 1 ? 'x' + streak + ' ' + lines[streak % lines.length] : 'Good boy!', 1.6);
           play(streak >= 3 ? 'happy' : 'yap');
           if (streak === 3) toast('Fetch streak x3 — he is on fire!');
@@ -551,16 +564,26 @@ window.IVC = window.IVC || {};
     const cancelPress = () => { clearTimeout(pressTimer); pressPos = null; };
     document.addEventListener('pointerup', cancelPress, { passive: true });
     document.addEventListener('pointercancel', cancelPress, { passive: true });
-    document.addEventListener('dblclick', e => { if (!ignoreTarget(e.target)) throwStick(e.clientX, e.clientY); });
+    document.addEventListener('dblclick', e => { if (!ignoreTarget(e.target)) throwStick(e.clientX, e.clientY, e.shiftKey); });
     document.addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = document.activeElement;
       if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
       if (!pointer.seen) return;
       const k = e.key.toLowerCase();
-      if (k === 'f') throwStick(Math.min(W - 20, Math.max(20, pointer.x + 150 * (Math.random() < 0.5 ? -1 : 1))), Math.max(40, pointer.y - 60 + Math.random() * 120));
+      if (k === 't') throwStick(pointer.x, pointer.y, true);
+      else if (k === 'f' && e.shiftKey) throwStick(pointer.x, pointer.y, true);
+      else if (k === 'f') throwStick(Math.min(W - 20, Math.max(20, pointer.x + 150 * (Math.random() < 0.5 ? -1 : 1))), Math.max(40, pointer.y - 60 + Math.random() * 120));
       else if (k === 'g') startDig(pointer.x, pointer.y + 14);
     });
+    // touch devices get a button for the long throw
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      const b = document.createElement('button');
+      b.id = 'petFarBtn'; b.type = 'button'; b.setAttribute('aria-label', 'Throw the stick far away');
+      b.textContent = '🦴';
+      b.addEventListener('click', () => throwStick(pointer.seen ? pointer.x : W / 2, pointer.seen ? pointer.y : H / 2, true));
+      document.body.appendChild(b);
+    }
     hintOnce();
     document.addEventListener('touchstart', e => { if (e.touches[0]) onMove({ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY, pointerType: 'touch' }); }, { passive: true });
     if (IVC.Settings && IVC.Settings.onChange) IVC.Settings.onChange(() => refresh());

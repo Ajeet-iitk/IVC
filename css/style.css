@@ -1070,3 +1070,8 @@ body.reduce-motion::before{animation:none}
 }
 html{-webkit-tap-highlight-color:transparent}
 .dig-tool .dt-count{font-family:var(--f-mono);font-size:10px;letter-spacing:0}
+
+#petFarBtn{position:fixed;left:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:460;width:46px;height:46px;border-radius:50%;
+  border:2px solid var(--line);background:var(--glass);font-size:20px;line-height:1;display:grid;place-items:center;
+  box-shadow:0 6px 16px rgba(0,0,0,.3);backdrop-filter:blur(8px)}
+body.in-city #petFarBtn,body.in-game #petFarBtn{display:none}
