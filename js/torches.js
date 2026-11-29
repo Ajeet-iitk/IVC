@@ -36,10 +36,10 @@ window.IVC = window.IVC || {};
   }
   function layout() {
     const h = Math.max(document.documentElement.scrollHeight, window.innerHeight), w = window.innerWidth;
-    const phone = w < 640, gap = phone ? 700 : 420, sy = window.scrollY, sx = window.scrollX;
+    const phone = w < 640, gap = phone ? 560 : 420, sy = window.scrollY, sx = window.scrollX;
     const spots = [];
     const n = Math.max(2, Math.min(22, Math.floor((h - 160) / gap)));
-    for (let i = 0; i < n; i++) spots.push({ side: i % 2 ? 'r' : 'l', y: Math.min(330 + i * gap + ((i * 53) % 90), h - 40), s: SIZES[i % SIZES.length], tilt: 5 + (i * 7) % 5, keep: i % 2 === 0 });
+    for (let i = 0; i < n; i++) spots.push({ side: i % 2 ? 'r' : 'l', y: Math.min(330 + i * gap + ((i * 53) % 90), h - 40), s: SIZES[i % SIZES.length] * (phone ? 0.66 : 1), tilt: 5 + (i * 7) % 5, keep: true });
     if (!phone) {                                                           // flame pairs beside the frames that need light
       FRAMES.forEach(sel => {
         const f = document.querySelector(sel);

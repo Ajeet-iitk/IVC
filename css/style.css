@@ -2178,3 +2178,13 @@ html.theming body,html.theming .topnav,html.theming .panel,html.theming .city-ca
   .section-head h2{font-size:1.45rem}
 }
 .foot-art .fa-river{left:0;right:-60px}
+
+/* ═══ MOBILE TORCHES: small flames hugging the screen edges, inside the page margin so they never cover text ═══ */
+@media (max-width:640px){
+  .torch,.torch:not(.keep-m){display:block!important}
+  .torch-l{left:-15px}.torch-r{right:-15px}
+  .torch .t-glow{display:block;width:170px;height:170px;margin-left:-85px;bottom:116px}
+  .torch.idle .t-glow{display:none}
+  .torch.lit .t-flame{filter:none}
+  .fire-veil{display:none!important}
+}
