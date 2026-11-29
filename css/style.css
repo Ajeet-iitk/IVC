@@ -2238,3 +2238,4 @@ html.theming body,html.theming .topnav,html.theming .panel,html.theming .city-ca
   repeating-linear-gradient(176deg,#3b2411 0 3px,#150a05 3px 5px),
   radial-gradient(circle at 50% 18%,#5a463a 0,#2c1e15 52%,#140a05 100%);background-blend-mode:multiply,normal}
 .torch:not(.lit) .t-glow{display:none}
+.sky-wash{display:none!important}
