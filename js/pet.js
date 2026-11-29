@@ -18,6 +18,7 @@ window.IVC = window.IVC || {};
   };
   let pointer = { x: 0, y: 0, seen: false };
   let dust = [], hearts = [], gems = [];
+  let sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
 
   const GEMS = [
@@ -38,7 +39,7 @@ window.IVC = window.IVC || {};
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
     stick = { fx: pet.x, fy: pet.y - 20, tx: x, ty: y, t: 0, x: pet.x, y: pet.y - 20, rot: 0, landed: false };
     task = { type: 'fetch', stage: 'fly', age: 0 };
-    say('Stick?!', 0.9); play('tap');
+    say('Stick?!', 0.9); play('yip');
   }
   function startDig(x, y) {
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
@@ -52,20 +53,23 @@ window.IVC = window.IVC || {};
     }
     return { x: task.x, y: task.y };
   }
+  function awardGem(x, y) {
+    const have = gemStore();
+    const tot = GEMS.reduce((a, q) => a + q.w, 0);
+    let r = Math.random() * tot, gem = GEMS[0];
+    for (const q of GEMS) { r -= q.w; if (r <= 0) { gem = q; break; } }
+    const first = have.indexOf(gem.n) < 0;
+    if (first) { have.push(gem.n); gemSave(have); }
+    gems.push({ x: x, y: y - 6, vy: -26, a: 1, c: gem.c, t: 0 });
+    play('coin'); say('Found one!', 1.6);
+    for (let i = 0; i < 4; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 20, y: pet.y - 30, a: 1, vy: -18, vx: (Math.random() - 0.5) * 14 });
+    toast('Your pup found a ' + gem.n + (first ? ' · new!' : '') + ' (' + have.length + '/' + GEMS.length + ')');
+    if (first && have.length === GEMS.length) setTimeout(() => toast('Whole Harappan treasure set found — best excavation dog in the Indus valley!'), 1400);
+  }
   function finishDig() {
     const roll = Math.random();
-    const have = gemStore();
     if (roll < 0.45) {
-      const tot = GEMS.reduce((a, q) => a + q.w, 0);
-      let r = Math.random() * tot, gem = GEMS[0];
-      for (const q of GEMS) { r -= q.w; if (r <= 0) { gem = q; break; } }
-      const first = have.indexOf(gem.n) < 0;
-      if (first) { have.push(gem.n); gemSave(have); }
-      gems.push({ x: task.x, y: task.y - 6, vy: -26, a: 1, c: gem.c, t: 0 });
-      play('coin'); say('Found one!', 1.6);
-      for (let i = 0; i < 4; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 20, y: pet.y - 30, a: 1, vy: -18, vx: (Math.random() - 0.5) * 14 });
-      toast('Your pup dug up a ' + gem.n + (first ? ' · new!' : '') + ' (' + have.length + '/' + GEMS.length + ')');
-      if (first && have.length === GEMS.length) setTimeout(() => toast('Whole Harappan treasure set found — best excavation dog in the Indus valley!'), 1400);
+      awardGem(task.x, task.y);
     } else if (roll < 0.6) {
       say('Just a shard', 1.4); toast('Only a pottery shard — keep digging');
     } else {
@@ -166,7 +170,15 @@ window.IVC = window.IVC || {};
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const scale = coarse ? 1.75 : 2.2;
     let targetX = pet.tx, targetY = pet.ty;
+    const sprint = !!(task && task.type === 'fetch' && (task.stage === 'run' || task.stage === 'return'));
     if (task) { const o = taskTarget(); targetX = o.x; targetY = o.y; }
+    else {
+      // sit while you are close; get up and follow once you walk away
+      const d0 = Math.hypot(targetX - pet.x, targetY - pet.y), sp0 = Math.hypot(pet.vx, pet.vy);
+      if (resting && d0 > 95) { resting = false; say(kind() === 'dog' ? 'Wait for me!' : '', 1); play('yip'); }
+      else if (!resting && d0 < 40 && sp0 < 40) resting = true;
+      if (resting) { targetX = pet.x; targetY = pet.y; }
+    }
     const dx = targetX - pet.x, dy = targetY - pet.y;
     const dist = Math.hypot(dx, dy);
 
@@ -176,14 +188,14 @@ window.IVC = window.IVC || {};
     }
 
     // spring chase
-    const k = dist > 240 ? 34 : 22;
+    const k = sprint ? 48 : dist > 240 ? 34 : 22;
     const damp = 8.5;
     pet.vx += dx * k * dt;
     pet.vy += dy * k * dt;
     pet.vx *= Math.exp(-damp * dt);
     pet.vy *= Math.exp(-damp * dt);
     const sp = Math.hypot(pet.vx, pet.vy);
-    const cap = 820;
+    const cap = sprint ? 1150 : 820;
     if (sp > cap) { pet.vx = pet.vx / sp * cap; pet.vy = pet.vy / sp * cap; }
     pet.x += pet.vx * dt;
     pet.y += pet.vy * dt;
@@ -212,13 +224,28 @@ window.IVC = window.IVC || {};
         stick.x = stick.fx + (stick.tx - stick.fx) * stick.t;
         stick.y = stick.fy + (stick.ty - stick.fy) * stick.t - Math.sin(stick.t * Math.PI) * 90;
         stick.rot += dt * 14;
-        if (stick.t >= 1) { stick.landed = true; task.stage = 'run'; }
+        if (stick.t >= 1) { stick.landed = true; stick.lt = 0; task.stage = 'run'; play('tap'); }
       } else if (task.stage === 'run') {
-        if (dist < 22) { task.stage = 'return'; carrying = true; stick = null; say('Got it!', 1); play('bark'); }
+        stick.lt = (stick.lt || 0) + dt;
+        if (dist < 22) { task.stage = 'return'; carrying = true; stick = null; say('Got it!', 1); play('yap'); }
       } else if (task.stage === 'return') {
         if (dist < 46) {
           carrying = false; task = null; pet.hop = 1;
-          say('Good boy!', 1.6); play('purr');
+          const now = performance.now();
+          streak = (now - lastFetch < 25000) ? streak + 1 : 1;
+          lastFetch = now;
+          let total = 0;
+          try { total = (+localStorage.getItem('ivc.pet.fetches') || 0) + 1; localStorage.setItem('ivc.pet.fetches', String(total)); } catch (e) {}
+          const lines = ['Good boy!', 'Again!', 'Zoomies!', 'So fast!', 'More?!'];
+          say(streak > 1 ? 'x' + streak + ' ' + lines[streak % lines.length] : 'Good boy!', 1.6);
+          play(streak >= 3 ? 'happy' : 'yap');
+          if (streak === 3) toast('Fetch streak x3 — he is on fire!');
+          if (streak === 5) toast('Fetch champion · 5 in a row!');
+          if (streak > 0 && streak % 5 === 0) {
+            // every fifth catch the pup drops a gem he found on the way
+            setTimeout(() => awardGem(pet.x, pet.y - 10), 500);
+          } else if (total && total % 10 === 0) toast(total + ' sticks fetched in total');
+          pet.pounce = 1;
           for (let i = 0; i < 6; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 14 });
         }
       }
@@ -231,9 +258,19 @@ window.IVC = window.IVC || {};
         if (Math.random() < dt * 24) {
           dust.push({ x: pet.x + (pet.dir === 'right' ? 12 : -12) + (Math.random() - 0.5) * 6, y: pet.y - 2, a: 0.9, vx: (pet.dir === 'right' ? -1 : 1) * (20 + Math.random() * 40), vy: -40 - Math.random() * 40, r: 1 + Math.random() * 2 });
         }
-        if (Math.random() < dt * 5) play('dig');
+        if (Math.random() < dt * 5) play(Math.random() < 0.35 ? 'sniff' : 'dig');
         if (task && task.dug > 1.8) finishDig();
       }
+    }
+    if (!task && resting && pet.idle > 1) {
+      nextPant -= dt; nextWhine -= dt;
+      if (nextPant <= 0) { nextPant = 3.5 + Math.random() * 4; play('pant'); }
+      if (nextWhine <= 0) { nextWhine = 10 + Math.random() * 10; play('whine'); say('*whine*', 1.2); }
+    }
+    if (sparks.length || (stick && !stick.landed)) {
+      if (stick && !stick.landed && Math.random() < dt * 60) sparks.push({ x: stick.x, y: stick.y, a: 0.9, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.2) * 24 });
+      sparks.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.a -= dt * 2.4; });
+      sparks = sparks.filter(q => q.a > 0);
     }
     gems.forEach(q => { q.t += dt; q.y += q.vy * dt; q.vy *= Math.exp(-2 * dt); q.a -= dt * 0.4; });
     gems = gems.filter(q => q.a > 0);
@@ -310,7 +347,7 @@ window.IVC = window.IVC || {};
     px(5, -8 + sit, 8, 1.4, c.collar);
     px(8, -7 + sit, 1.6, 1.6, '#f0c96a');
     // tongue while running
-    if (moving && Math.sin(pet.phase * 2) > 0.2) px(12, -7 + sit, 2, 2, '#d96a5a');
+    if ((moving && Math.sin(pet.phase * 2) > 0.2) || (sit > 0.6 && Math.sin(t * 9) > 0)) px(12, -7 + sit, 2, 2, '#d96a5a');
   }
 
   function drawSmilodon(c, moving, sit, wag) {
@@ -420,6 +457,7 @@ window.IVC = window.IVC || {};
 
     drawShadow(0, 0, 13 * s * 0.5);
     g.scale(pet.dir === 'left' ? -s : s, s);
+    if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
     if (k === 'smilodon') drawSmilodon(c, moving, sit, wag);
     else if (k === 'cat') drawCat(c, moving, sit, wag);
     else drawDog(c, moving, sit, wag);
@@ -440,12 +478,16 @@ window.IVC = window.IVC || {};
 
     // flying / resting stick
     if (stick) {
-      g.save(); g.translate(stick.x, stick.y); g.rotate(stick.landed ? 0.5 : stick.rot);
+      const bounce = stick.landed ? Math.abs(Math.sin((stick.lt || 0) * 9)) * 14 * Math.exp(-(stick.lt || 0) * 3.2) : 0;
+      if (stick.landed) { g.globalAlpha = 0.2; g.fillStyle = '#0a0604'; g.fillRect(stick.x - 8, stick.y + 3, 16, 2); g.globalAlpha = 1; }
+      g.save(); g.translate(stick.x, stick.y - bounce); g.rotate(stick.landed ? 0.5 : stick.rot);
       g.fillStyle = '#8a5a2b'; g.fillRect(-9, -1.5, 18, 3);
       g.fillStyle = '#b07a3f'; g.fillRect(-9, -1.5, 18, 1);
       g.fillStyle = '#8a5a2b'; g.fillRect(2, -5, 2, 4);
       g.restore();
     }
+    sparks.forEach(q => { g.globalAlpha = Math.max(0, q.a); g.fillStyle = '#f0c96a'; g.fillRect(q.x, q.y, 2, 2); });
+    g.globalAlpha = 1;
     // freshly dug treasure
     gems.forEach(q => {
       g.globalAlpha = Math.max(0, Math.min(1, q.a * 1.5));
