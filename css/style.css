@@ -1354,3 +1354,58 @@ body.in-city .nav-road,body.in-game .nav-road{display:none}
 .decline-sim{border:2px solid var(--line);border-radius:4px;box-shadow:6px 8px 0 var(--hard)}
 [data-theme="night"] .theory-card{background:#0f1829;border-color:rgba(230,211,169,.22)}
 [data-theme="night"] .vdial,[data-theme="night"] .valley-insight{background:#0f1829}
+
+/* ═══ TIME-OF-DAY PANEL (cities) ═══ */
+.clock-pill{cursor:pointer}
+.time-panel{
+  position:absolute;right:12px;top:66px;z-index:14;width:min(300px,calc(100vw - 24px));padding:12px 14px 14px;
+  background:var(--panel);color:var(--ink);border:2px solid var(--line);border-radius:10px;
+  box-shadow:0 18px 40px rgba(0,0,0,.45);animation:fadeIn .18s ease;
+}
+.tp-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-weight:700;font-size:.86rem}
+.tp-head b{font-family:var(--f-pixel);font-size:.9rem;color:var(--accent)}
+.time-panel input[type=range]{width:100%;max-width:none;height:26px;accent-color:var(--accent);
+  background:linear-gradient(90deg,#0a1730 0,#0a1730 22%,#e8945a 27%,#f7d9a0 33%,#7fc4d8 50%,#f7d9a0 70%,#e9a25c 75%,#2b2a52 83%,#0a1730 100%);border-radius:6px}
+.tp-marks{display:flex;justify-content:space-between;font-size:.62rem;color:var(--ink-faint);margin:5px 1px 10px;font-family:var(--f-mono)}
+.tp-row{display:flex;gap:8px}
+.tp-btn{flex:1;padding:9px 10px;border:2px solid var(--line);border-radius:6px;font-weight:700;font-size:.78rem;min-height:40px;background:transparent}
+.tp-btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+@media (max-width:640px){.time-panel{top:58px;right:8px}}
+
+/* ═══ BACK LINKS when arriving from a city ═══ */
+.back-row{display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:10px}
+.back-row .back-city{color:var(--accent);font-weight:700}
+
+/* ═══ COMPACT CARDS ON PHONES ═══ */
+@media (max-width:640px){
+  /* city cards */
+  .city-thumb,.city-grid-lg .city-thumb{aspect-ratio:16/6}
+  .city-body{padding:12px 14px 14px}
+  .city-body h3{font-size:1.12rem}
+  .city-meta{font-size:.62rem}
+  .city-body p{font-size:.8rem;line-height:1.45;margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .city-facts{display:none}
+  .city-card .city-enter{padding-top:8px;font-size:.78rem}
+  .city-grid,.city-grid-lg{gap:12px}
+  /* explore tablets: two small cards per row */
+  .explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .ivc-card{padding:46px 12px 12px;min-height:0;gap:3px;clip-path:polygon(0 8px,8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px))}
+  .ivc-card::before{height:8px}
+  .ivc-seal{width:42px;height:42px;left:12px;margin-top:16px}
+  .ivc-seal svg{width:26px;height:26px}
+  .ivc-tally{right:10px;top:16px}
+  .ivc-tally i{height:11px}
+  .ivc-card h4{margin-top:24px;font-size:.92rem}
+  .ivc-card h4::after{width:24px;height:2px;margin-top:4px}
+  .ivc-card p{font-size:.72rem;line-height:1.4;margin:2px 0 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .ivc-tag{font-size:.4rem;padding:4px 6px;letter-spacing:.06em}
+  .ivc-bricks{display:none}
+  /* games, theories, codex */
+  .game-grid{gap:12px}
+  .game-card canvas{aspect-ratio:16/6}
+  .game-card .gc-body{padding:10px 12px 12px}
+  .game-card .gc-body p{font-size:.78rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .theory-card{padding:14px}
+  .decline-grid{gap:10px}
+  .fact-card{padding:16px}
+}

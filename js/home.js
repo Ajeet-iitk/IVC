@@ -263,9 +263,126 @@ window.IVC = window.IVC || {};
   }
 
   /* ───────────── CITY CARDS ───────────── */
-  function cityThumb(cv, city) {
-    const g = cv.getContext('2d');
+  /* ───────────── ANIMATED CITY THUMBNAILS ───────────── */
+  const thumbs = new Set();
+  let thumbRaf = null, thumbIO = null, thumbLast = 0;
+  const WATER = {
+    harappa: g => [0, g - 16, 420, 16], mohenjodaro: g => [54, g - 34, 84, 18],
+    lothal: g => [96, g - 22, 112, 22], dholavira: g => [184, g - 20, 80, 18]
+  };
+
+  function registerThumb(cv, bg, actors, night, city, groundY) {
+    thumbs.forEach(t => { if (t.cv === cv) thumbs.delete(t); });
     const W = cv.width, H = cv.height;
+    const t = { cv, bg, actors, night, city, groundY, visible: true, seed: city.id.length * 7 };
+    t.clouds = [0, 1, 2].map(i => ({ x: (i * 150 + t.seed * 11) % (W + 80) - 40, y: 18 + i * 26, s: 0.7 + i * 0.25, v: 5 + i * 3 }));
+    t.birds = [0, 1].map(i => ({ x: -30 - i * 140, y: 30 + i * 22, v: 24 + i * 6, ph: i * 2 }));
+    t.stars = Array.from({ length: 30 }, (_, i) => ({ x: (i * 53 + t.seed * 13) % W, y: (i * 37) % (H * 0.5), ph: i }));
+    thumbs.add(t);
+    // paint one finished frame straight away so the card is never empty
+    paintThumb(t, 0);
+    if (!thumbIO && 'IntersectionObserver' in window) {
+      thumbIO = new IntersectionObserver(es => es.forEach(e => { thumbs.forEach(t2 => { if (t2.cv === e.target) t2.visible = e.isIntersecting; }); kickThumbs(); }), { rootMargin: '80px' });
+    }
+    if (thumbIO) thumbIO.observe(cv);
+    kickThumbs();
+  }
+
+  function kickThumbs() {
+    if (!thumbRaf && !document.hidden) thumbRaf = requestAnimationFrame(thumbLoop);
+  }
+  document.addEventListener('visibilitychange', kickThumbs);
+
+  function thumbLoop(now) {
+    thumbRaf = null;
+    if (document.hidden) return;
+    thumbs.forEach(t => { if (!t.cv.isConnected) thumbs.delete(t); });
+    const live = Array.from(thumbs).filter(t => t.visible);
+    if (!live.length) return;
+    const reduce = document.body.classList.contains('reduce-motion');
+    if (!reduce && now - thumbLast >= 50) {             // ~20 fps, visible cards only
+      thumbLast = now;
+      const sec = now / 1000;
+      live.forEach(t => paintThumb(t, sec));
+    }
+    thumbRaf = requestAnimationFrame(thumbLoop);
+  }
+
+  function paintThumb(t, sec) {
+    const cv = t.cv, g = cv.getContext('2d'), W = cv.width, H = cv.height, gy = t.groundY;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(t.bg, 0, 0);
+    const { px, line } = PX;
+    // sun / moon breathes
+    const sx = W - 52, sy = 36, pulse = 0.5 + Math.sin(sec * 1.3) * 0.5;
+    const glow = g.createRadialGradient(sx, sy, 6, sx, sy, 46 + pulse * 8);
+    glow.addColorStop(0, t.night ? 'rgba(232,226,204,.35)' : 'rgba(255,238,170,.55)');
+    glow.addColorStop(1, 'rgba(255,238,170,0)');
+    g.fillStyle = glow; g.fillRect(sx - 60, sy - 60, 120, 120);
+    if (t.night) {
+      t.stars.forEach(s => { g.globalAlpha = 0.25 + Math.max(0, Math.sin(sec * 2 + s.ph * 1.7)) * 0.75; g.fillStyle = '#f6efdd'; g.fillRect(s.x, s.y, 1.6, 1.6); });
+      g.globalAlpha = 1;
+    } else {
+      t.clouds.forEach(c => {
+        c.x += 0.05 * c.v; if (c.x > W + 60) c.x = -70;
+        g.fillStyle = 'rgba(255,248,235,.55)';
+        g.fillRect(c.x, c.y, 36 * c.s, 6 * c.s); g.fillRect(c.x + 8 * c.s, c.y - 5 * c.s, 22 * c.s, 6 * c.s); g.fillRect(c.x + 20 * c.s, c.y + 4 * c.s, 30 * c.s, 5 * c.s);
+      });
+      // birds crossing the sky
+      t.birds.forEach(b => {
+        b.x += 0.06 * b.v; if (b.x > W + 30) b.x = -40 - Math.random() * 120;
+        const flap = Math.sin(sec * 9 + b.ph) * 3;
+        g.strokeStyle = 'rgba(60,34,18,.7)'; g.lineWidth = 1.5; g.beginPath();
+        g.moveTo(b.x - 5, b.y + flap); g.lineTo(b.x, b.y + 2); g.lineTo(b.x + 5, b.y + flap); g.stroke();
+      });
+    }
+    // water glints
+    const wr = WATER[t.city.id];
+    if (wr) {
+      const r = wr(gy), w = r[2], h = r[3];
+      g.save(); g.beginPath(); g.rect(r[0], r[1], w, h); g.clip();
+      g.fillStyle = t.night ? 'rgba(180,220,230,.35)' : 'rgba(235,252,248,.55)';
+      for (let i = 0; i < 6; i++) {
+        const xx = r[0] + ((i * 41 + sec * 14 * (1 + (i % 3) * 0.4)) % (w + 20)) - 10;
+        g.fillRect(xx, r[1] + 3 + (i * 5) % (h - 4), 8 + (i % 3) * 4, 1.5);
+      }
+      g.restore();
+    }
+    // palms sway in the breeze
+    t.actors.palms.forEach((pl, i) => {
+      const sway = Math.sin(sec * 1.6 + i * 1.7) * 2.2;
+      px(g, pl.x - 1, pl.y - pl.h, 2, pl.h, PX.P.earth4);
+      const top = pl.y - pl.h;
+      for (let k = 0; k < 5; k++) {
+        const a = -Math.PI + k * (Math.PI / 4);
+        line(g, pl.x, top, pl.x + Math.cos(a) * 9 + sway * (k < 2 ? -0.6 : 1), top + Math.sin(a) * 5 - 2 + Math.abs(sway) * 0.4, PX.P.grass3, 2);
+      }
+      px(g, pl.x - 2, top - 1, 4, 2, PX.P.grass2);
+    });
+    // townsfolk stroll back and forth
+    t.actors.people.forEach((pp, i) => {
+      const ph = sec * 0.45 + i + t.seed;
+      const x = pp.x + Math.sin(ph) * 34, vx = Math.cos(ph);
+      const o = Object.assign({}, pp.o, { dir: vx >= 0 ? 'right' : 'left', frame: Math.floor(sec * 6) % 4 });
+      PX.drawPerson(g, x, pp.y + Math.abs(Math.sin(sec * 12)) * -0.6, o);
+    });
+    // evening / warm dust motes
+    g.fillStyle = t.night ? 'rgba(240,201,106,.7)' : 'rgba(255,235,190,.5)';
+    for (let i = 0; i < 6; i++) {
+      const x = (i * 71 + sec * 8 + t.seed * 9) % W, y = gy - 4 - ((i * 23 + sec * 6) % 70);
+      g.globalAlpha = 0.3 + Math.sin(sec * 2 + i) * 0.3; g.fillRect(x, y, 1.6, 1.6);
+    }
+    g.globalAlpha = 1;
+  }
+
+  function cityThumb(cv, city) {
+    const W = cv.width, H = cv.height;
+    // the still backdrop is painted once offscreen; people, palms, water and sky are animated on top
+    const bg = document.createElement('canvas'); bg.width = W; bg.height = H;
+    const g = bg.getContext('2d');
+    const actors = { people: [], palms: [] };
+    const walker = (gg, x, y, o) => actors.people.push({ x, y, o });
+    const palm = (gg, x, y, h) => actors.palms.push({ x, y, h });
     g.imageSmoothingEnabled = false;
     const night = document.documentElement.dataset.theme === 'night';
     const sky = g.createLinearGradient(0, 0, 0, H);
@@ -299,9 +416,9 @@ window.IVC = window.IVC || {};
       // houses
       g.fillStyle = night ? '#3c3228' : '#9a4f33';
       for (let i = 0; i < 5; i++) g.fillRect(190 + i * 22, groundY - 30 - (i % 3) * 8, 16, 30 + (i % 3) * 8);
-      PX.drawPalm(g, 30, groundY, 34, 0);
-      PX.drawPalm(g, 280, groundY - 4, 28, 0);
-      PX.drawPerson(g, 170, groundY + 20, { dir: 'right', frame: 1, scale: 1.5, cloth: '#e6d6b8', top: '#3c5a7a' });
+      palm(g, 30, groundY, 34, 0);
+      palm(g, 280, groundY - 4, 28, 0);
+      walker(g, 170, groundY + 20, { dir: 'right', frame: 1, scale: 1.5, cloth: '#e6d6b8', top: '#3c5a7a' });
     } else if (city.id === 'mohenjodaro') {
       // great bath
       g.fillStyle = night ? '#4a3a2c' : '#b5623f';
@@ -320,8 +437,8 @@ window.IVC = window.IVC || {};
       // houses
       g.fillStyle = night ? '#3c3228' : '#9a4f33';
       for (let i = 0; i < 4; i++) g.fillRect(200 + i * 24, groundY - 26 - (i % 2) * 10, 18, 26 + (i % 2) * 10);
-      PX.drawPalm(g, 292, groundY - 2, 30, 0);
-      PX.drawPerson(g, 110, groundY + 22, { dir: 'left', frame: 3, scale: 1.55, female: true, cloth: '#a8422f', top: '#b4462f', jewellery: true });
+      palm(g, 292, groundY - 2, 30, 0);
+      walker(g, 110, groundY + 22, { dir: 'left', frame: 3, scale: 1.55, female: true, cloth: '#a8422f', top: '#b4462f', jewellery: true });
     } else if (city.id === 'lothal') {
       // dock basin and boat
       g.fillStyle = night ? '#1d3f52' : '#2f7580';
@@ -341,8 +458,8 @@ window.IVC = window.IVC || {};
       g.beginPath(); g.moveTo(126, groundY - 10); g.lineTo(178, groundY - 10); g.lineTo(168, groundY - 2); g.lineTo(136, groundY - 2); g.fill();
       g.fillStyle = '#6d5029'; g.fillRect(150, groundY - 34, 2, 24);
       g.fillStyle = '#e6d6b8'; g.beginPath(); g.moveTo(152, groundY - 33); g.lineTo(170, groundY - 22); g.lineTo(152, groundY - 14); g.fill();
-      PX.drawPalm(g, 18, groundY, 30, 0);
-      PX.drawPerson(g, 198, groundY + 18, { dir: 'left', frame: 1, scale: 1.45, cloth: '#c9b48c', top: '#1d6d68' });
+      palm(g, 18, groundY, 30, 0);
+      walker(g, 198, groundY + 18, { dir: 'left', frame: 1, scale: 1.45, cloth: '#c9b48c', top: '#1d6d68' });
     } else if (city.id === 'rakhigarhi') {
       g.fillStyle = night ? '#4a3a2c' : '#b98a5e';
       g.fillRect(18, groundY - 34, 84, 34);
@@ -357,8 +474,8 @@ window.IVC = window.IVC || {};
       for (let i = 0; i < 4; i++) g.fillRect(148, groundY - 4 + i * 2, 40, 1);
       g.fillStyle = '#d8a94a'; g.fillRect(168, groundY - 22, 2, 18);
       g.fillStyle = '#f0c96a'; g.fillRect(162, groundY - 24, 14, 3);
-      PX.drawPalm(g, 274, groundY - 2, 26, 0);
-      PX.drawPerson(g, 92, groundY + 18, { dir: 'right', frame: 2, scale: 1.45, cloth: '#e6d6b8', top: '#b4462f', role: 'archaeologist' });
+      palm(g, 274, groundY - 2, 26, 0);
+      walker(g, 92, groundY + 18, { dir: 'right', frame: 2, scale: 1.45, cloth: '#e6d6b8', top: '#b4462f', role: 'archaeologist' });
     } else {
       // stone walls
       g.fillStyle = night ? '#4d4a42' : '#a9a08a';
@@ -373,12 +490,13 @@ window.IVC = window.IVC || {};
       g.fillStyle = night ? '#2a5a66' : '#3f8f9a';
       g.fillRect(184, groundY - 20, 80, 18);
       for (let i = 0; i < 4; i++) { g.fillStyle = night ? '#4d4a42' : '#a9a08a'; g.fillRect(178 + i * 4, groundY - 26 + i * 4, 92 - i * 8, 2); }
-      PX.drawPalm(g, 300, groundY - 4, 26, 0);
-      PX.drawPerson(g, 120, groundY + 20, { dir: 'right', frame: 2, scale: 1.5, cloth: '#c9b48c', top: '#1d6d68', role: 'water' });
+      palm(g, 300, groundY - 4, 26, 0);
+      walker(g, 120, groundY + 20, { dir: 'right', frame: 2, scale: 1.5, cloth: '#c9b48c', top: '#1d6d68', role: 'water' });
     }
     // foreground shadow
     g.fillStyle = 'rgba(20,12,6,.14)';
     g.fillRect(0, H - 16, W, 16);
+    registerThumb(cv, bg, actors, night, city, groundY);
   }
 
   /* ───────────── BUILD SECTIONS ───────────── */

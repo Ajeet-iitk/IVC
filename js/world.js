@@ -1419,6 +1419,11 @@ window.IVC = window.IVC || {};
 
     // nearest first, then avoid overlaps
     items.forEach(it => { const q = project(it.x, it.y); it.x = q.x / zz; it.y = q.y / zz; });
+    // characters are obstacles: a label that would cover one is lifted above its head, or dropped
+    const obst = [];
+    const addOb = e => { if (!e) return; const q = project(e.x, e.y); obst.push({ x: q.x / zz - 12, y: q.y / zz - 48, w: 24, h: 52 }); };
+    addOb(state.player); addOb(state.companion);
+    state.entities.forEach(e => { if (e.kind === 'npc' || e.kind === 'animal') addOb(e); });
     items.sort((a, b) => a.d - b.d);
     const boxes = [];
     let count = 0;
@@ -1427,7 +1432,10 @@ window.IVC = window.IVC || {};
       g.font = `600 ${it.size}px "Courier New", monospace`;
       const w = Math.ceil(g.measureText(it.text).width) + 10;
       const h = it.size + 7;
-      const box = { x: it.x - w / 2, y: it.y - h, w, h };
+      let box = { x: it.x - w / 2, y: it.y - h, w, h };
+      const hit = b => obst.find(o => !(b.x + b.w < o.x || b.x > o.x + o.w || b.y + b.h < o.y || b.y > o.y + o.h));
+      const o1 = hit(box);
+      if (o1) { it.y = o1.y - 4; box = { x: it.x - w / 2, y: it.y - h, w, h }; if (hit(box)) return; }
       if (boxes.some(b => !(box.x + box.w < b.x || box.x > b.x + b.w || box.y + box.h < b.y || box.y > b.y + b.h))) return;
       boxes.push(box);
       tagBox(g, it.x, it.y, it.text, it.color, it.alpha, it.size);
@@ -1642,6 +1650,9 @@ window.IVC = window.IVC || {};
     const el = document.getElementById('clockText'); if (el) el.textContent = txt;
     const ic = document.getElementById('clockIcon');
     if (ic) ic.textContent = (state.hour >= 6 && state.hour < 18.5) ? '☀' : '☾';
+    const tpr = document.getElementById('tpRange');
+    if (tpr && document.activeElement !== tpr) tpr.value = state.hour;
+    const tpt = document.getElementById('tpTime'); if (tpt) tpt.textContent = txt;
   }
 
   function updateQuest() {

@@ -238,7 +238,7 @@
         </div>
       </div>
       <div class="hud-top-right">
-        <div class="clock-pill" id="clockPill" title="Time of day">
+        <div class="clock-pill" id="clockPill" title="Time of day — tap to change" role="button" tabindex="0">
           <span id="clockIcon">☀</span><span id="clockText">08:00</span>
         </div>
         <button class="hud-btn" id="hudViewBtn" title="Camera view (V)" aria-label="Change camera view">◫</button>
@@ -248,6 +248,16 @@
         <button class="hud-btn" id="hudCodexBtn" title="Codex">✦</button>
         <button class="hud-btn" id="hudHelpBtn" title="Help">?</button>
         <button class="hud-btn" id="hudSettingsBtn" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <div class="time-panel" id="timePanel" hidden>
+      <div class="tp-head"><span>Time of day</span><b id="tpTime">08:00</b></div>
+      <input type="range" id="tpRange" min="0" max="24" step="0.05" aria-label="Time of day" />
+      <div class="tp-marks" aria-hidden="true"><span>☾ 0</span><span>🌅 6</span><span>☀ 12</span><span>🌇 18</span><span>☾ 24</span></div>
+      <div class="tp-row">
+        <button type="button" class="tp-btn" id="tpAuto" aria-pressed="true">⟳ Auto</button>
+        <button type="button" class="tp-btn" id="tpNow">Local time</button>
       </div>
     </div>
 

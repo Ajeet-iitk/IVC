@@ -443,6 +443,37 @@ window.IVC = window.IVC || {};
       <p><b>City plan</b> — <kbd>M</kbd> or the ▦ button. <b>Close</b> — <kbd>Esc</kbd>.</p>
       <p><b>Fast travel</b> — hold <kbd>Shift</kbd> while walking (if enabled in Settings).</p>
       <p>Gold sparkles mark hidden details. They only appear when you are close.</p>`, 'FIELD MANUAL');
+    // time-of-day slider with an automatic mode
+    const pill = document.getElementById('clockPill'), panel = document.getElementById('timePanel');
+    const range = document.getElementById('tpRange'), autoBtn = document.getElementById('tpAuto'), nowBtn = document.getElementById('tpNow');
+    let lastSpeed = 1;
+    const syncTP = () => {
+      const sp = IVC.Settings.get('timeSpeed');
+      if (sp > 0) lastSpeed = sp;
+      if (autoBtn) { autoBtn.classList.toggle('on', sp > 0); autoBtn.setAttribute('aria-pressed', sp > 0 ? 'true' : 'false'); }
+    };
+    if (pill && panel) {
+      const toggle = () => { panel.hidden = !panel.hidden; if (!panel.hidden) { range.value = IVC.World.hour; syncTP(); } IVC.Audio.play('tap'); };
+      pill.addEventListener('click', toggle);
+      pill.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      range.addEventListener('input', () => {
+        const v = parseFloat(range.value);
+        IVC.Settings.set('timeSpeed', 0);                    // dragging takes manual control
+        IVC.World.setHour(v);
+        IVC.Settings.set('timeOfDay', v);
+        syncTP();
+      });
+      autoBtn.addEventListener('click', () => {
+        IVC.Settings.set('timeSpeed', IVC.Settings.get('timeSpeed') > 0 ? 0 : (lastSpeed || 1));
+        syncTP(); IVC.Audio.play('tap');
+      });
+      nowBtn.addEventListener('click', () => {
+        const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+        IVC.World.setHour(h); IVC.Settings.set('timeOfDay', h); range.value = h; IVC.Audio.play('tap');
+      });
+      IVC.Settings.onChange(syncTP);
+      document.addEventListener('pointerdown', e => { if (!panel.hidden && !panel.contains(e.target) && !pill.contains(e.target)) panel.hidden = true; });
+    }
     const hudSettings = document.getElementById('hudSettingsBtn');
     if (hudSettings) hudSettings.onclick = () => { location.hash = '#/settings'; };
     const cmpClose = document.getElementById('cmpClose');

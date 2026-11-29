@@ -27,6 +27,8 @@
     return { name: 'home' };
   }
 
+  let returnCity = null, lastCityId = null;
+
   function go() {
     const r = parse();
     const prev = route;
@@ -38,7 +40,23 @@
     if (prev === 'museum' && r.name !== 'museum' && IVC.Museum) IVC.Museum.stop();
     if (prev === 'decline' && r.name !== 'decline' && IVC.Decline) IVC.Decline.stop();
 
+    // remember where a visit to settings / codex / etc. started, so there is a way back
+    if (r.name === 'city') { returnCity = null; lastCityId = r.id; }
+    else if (prev === 'city' && lastCityId) returnCity = lastCityId;
+    else if (r.name === 'home' || r.name === 'cities') returnCity = null;
+
     showScreen(r.name);
+    document.querySelectorAll('.back-row').forEach(n => n.remove());
+    if (returnCity && r.name !== 'city' && IVC.CITIES[returnCity]) {
+      const head = document.querySelector('#screen-' + r.name + ' .page-head');
+      if (head) {
+        const row = document.createElement('div');
+        row.className = 'back-row';
+        row.innerHTML = '<a class="back-link back-city" href="#/city/' + returnCity + '">← Back to ' + IVC.CITIES[returnCity].name + '</a>' +
+          '<a class="back-link" href="#/cities">← All cities</a>';
+        head.insertBefore(row, head.firstChild);
+      }
+    }
     document.body.classList.toggle('in-city', r.name === 'city');
     document.body.classList.toggle('in-game', r.name === 'games' && !!IVC.Games.active);
     IVC.UI.setActive(r.name);
