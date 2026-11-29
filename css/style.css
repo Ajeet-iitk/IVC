@@ -1739,3 +1739,49 @@ body.in-city .topnav.nav-hidden,body.in-game .topnav.nav-hidden{transform:transl
 .mp-mute{margin-left:auto;width:40px;height:40px;display:grid;place-items:center;font-size:1.1rem;border-radius:2px;flex:0 0 auto;
   background:color-mix(in srgb,var(--clay) 30%,var(--panel));box-shadow:0 -2px 0 var(--line),0 2px 0 var(--line),-2px 0 0 var(--line),2px 0 0 var(--line);margin-right:2px;transition:transform .15s}
 .mp-mute:hover{transform:translateY(-2px)}.mp-mute.off{background:var(--accent);color:#fff6e2}
+
+/* ═══════════════════════════════════════════════════════════════
+   FOOTER — a drifting Harappan skyline, a river and a small boat
+   ═══════════════════════════════════════════════════════════════ */
+.site-footer{
+  position:relative;isolation:isolate;overflow:hidden;padding-bottom:150px;margin-top:30px;
+  background:linear-gradient(180deg,transparent 0,color-mix(in srgb,var(--clay) 20%,transparent) 100%);
+}
+.site-footer::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:var(--brick-course);background-size:34px 100%,100% 100%;z-index:3}
+.foot-signs{height:26px;margin:0 0 18px;background:var(--signs) 0 50%/auto 24px repeat-x;opacity:.4}
+.site-footer>*:not(.foot-art){position:relative;z-index:2}
+.foot-brand b{display:inline-flex;align-items:center;gap:10px;font-size:11px}
+.foot-brand b::before{content:"";width:26px;height:26px;background:var(--brick-a);clip-path:polygon(0 5px,5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px));
+  box-shadow:inset 0 0 0 3px rgba(255,255,255,.2);
+  background:var(--brick-a) var(--signs) -62px 50%/auto 20px no-repeat;background-blend-mode:normal}
+.foot-links a{position:relative;padding:7px 12px;border:2px dashed color-mix(in srgb,var(--brick-a) 45%,transparent);border-radius:2px;transition:.2s}
+.foot-links a:hover{background:var(--brick-a);color:#fff6e2;border-style:solid;transform:translateY(-2px)}
+.foot-fine{position:relative;z-index:2;border-top:2px dotted color-mix(in srgb,var(--brick-a) 40%,transparent)}
+
+.foot-art{position:absolute;left:0;right:0;bottom:0;height:130px;z-index:0;pointer-events:none}
+.foot-art i{position:absolute;left:0;right:0;display:block}
+.fa-sun{top:-30px;right:8%;left:auto!important;width:120px;height:120px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,226,150,.85) 0 34%,rgba(255,200,120,.25) 36%,transparent 70%);animation:sunPulse 6s ease-in-out infinite}
+@keyframes sunPulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.1);opacity:1}}
+.fa-far{bottom:26px;height:70px;opacity:.55;animation:footDrift 170s linear infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90' viewBox='0 0 640 90'%3E%3Cpath d='M0 90V66h18V58h14v10h12V52h20v14h10V60h16v12h14V56h18v16h12V62h20V50h16v16h12V64h22V54h14v14h18V60h16v12h12V58h22v14h14V64h18V52h14v18h16V60h18v14h12V66h20v24z' fill='%23c9966b'/%3E%3C/svg%3E") 0 100%/640px 70px repeat-x}
+.fa-near{bottom:22px;height:90px;animation:footDrift 95s linear infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='90' viewBox='0 0 640 90'%3E%3Cg fill='%23a9784f'%3E%3Cpath d='M30 90V62h28V52h18V44h46V52h26V62h16V90z'/%3E%3Crect x='64' y='32' width='14' height='13'/%3E%3Crect x='62' y='30' width='18' height='3'/%3E%3Crect x='200' y='56' width='70' height='34'/%3E%3Crect x='330' y='64' width='46' height='26'/%3E%3Crect x='392' y='56' width='24' height='34'/%3E%3Crect x='440' y='62' width='60' height='28'/%3E%3Crect x='520' y='52' width='28' height='38'/%3E%3Crect x='560' y='66' width='50' height='24'/%3E%3C/g%3E%3Cg fill='%23804f30'%3E%3Crect x='206' y='60' width='9' height='12'/%3E%3Crect x='218' y='60' width='9' height='12'/%3E%3Crect x='230' y='60' width='9' height='12'/%3E%3Crect x='242' y='60' width='9' height='12'/%3E%3Crect x='254' y='60' width='9' height='12'/%3E%3Crect x='340' y='70' width='6' height='8'/%3E%3Crect x='400' y='64' width='6' height='8'/%3E%3Crect x='528' y='60' width='6' height='8'/%3E%3C/g%3E%3Crect x='82' y='54' width='36' height='6' fill='%234a9aa4'/%3E%3Cg stroke='%235f7a3c' stroke-width='2' fill='none' stroke-linecap='round'%3E%3Cpath d='M150 90V54M150 54l-9 3M150 54l9 3M150 54l-7-6M150 54l7-6'/%3E%3Cpath d='M300 90V58M300 54l-9 3M300 54l9 3M300 54l-7-6M300 54l7-6' transform='translate(0 4)'/%3E%3Cpath d='M612 90V52M612 52l-9 3M612 52l9 3M612 52l-7-6M612 52l7-6'/%3E%3C/g%3E%3C/svg%3E") 0 100%/640px 90px repeat-x}
+@keyframes footDrift{from{background-position:0 100%}to{background-position:-640px 100%}}
+.fa-river{bottom:0;height:30px;
+  background:linear-gradient(180deg,#4a9aa4,#2f7580);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'%3E%3Cpath d='M0 8c10-8 20 8 30 0s20 8 30 0V30H0z'/%3E%3C/svg%3E") 0 0/60px 30px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='30' viewBox='0 0 60 30'%3E%3Cpath d='M0 8c10-8 20 8 30 0s20 8 30 0V30H0z'/%3E%3C/svg%3E") 0 0/60px 30px repeat-x;
+  animation:waveRun 4.5s linear infinite;opacity:.9}
+@keyframes waveRun{from{-webkit-mask-position:0 0;mask-position:0 0}to{-webkit-mask-position:60px 0;mask-position:60px 0}}
+.fa-boat{bottom:10px;left:-90px!important;right:auto!important;width:64px;height:44px;animation:boatSail 46s linear infinite,boatBob 2.6s ease-in-out infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='44' viewBox='0 0 64 44' shape-rendering='crispEdges'%3E%3Crect x='8' y='32' width='46' height='7' fill='%238f5a3c'/%3E%3Crect x='8' y='32' width='46' height='2' fill='%23b0714a'/%3E%3Crect x='30' y='4' width='2' height='28' fill='%236d5029'/%3E%3Cpath d='M33 5l18 14-18 8z' fill='%23e6d6b8'/%3E%3Crect x='14' y='29' width='6' height='3' fill='%23b5432c'/%3E%3Crect x='22' y='29' width='5' height='3' fill='%23d8a94a'/%3E%3C/svg%3E") center/contain no-repeat}
+@keyframes boatSail{from{left:-90px}to{left:calc(100% + 40px)}}
+@keyframes boatBob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+[data-theme="night"] .fa-far{filter:brightness(.35) saturate(.7);opacity:.7}
+[data-theme="night"] .fa-near{filter:brightness(.32) saturate(.7)}
+[data-theme="night"] .fa-river{filter:brightness(.45)}
+[data-theme="night"] .fa-sun{background:radial-gradient(circle,rgba(230,232,214,.8) 0 28%,rgba(180,200,230,.2) 32%,transparent 66%)}
+[data-theme="night"] .fa-boat{filter:brightness(.6)}
+body.reduce-motion .fa-far,body.reduce-motion .fa-near,body.reduce-motion .fa-river,body.reduce-motion .fa-boat,body.reduce-motion .fa-sun{animation:none}
+@media (max-width:640px){.site-footer{padding-bottom:130px}.fa-sun{width:80px;height:80px}.fa-near{height:70px;background-size:500px 70px}}
