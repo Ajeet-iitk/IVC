@@ -161,6 +161,7 @@ window.IVC = window.IVC || {};
       { label: 'Frozen', value: 0 }, { label: 'Slow', value: 0.5 }, { label: 'Normal', value: 1 },
       { label: 'Fast', value: 3 }, { label: 'Very fast', value: 8 }
     ])));
+    world.appendChild(setRow('Seal stamps', 'Click empty page space to press an Indus seal into the clay. Collect all eight motifs in the Codex.', switchEl('stamps')));
     world.appendChild(setRow(t('set_labels'), t('set_labels_d'), switchEl('labels')));
     world.appendChild(setRow(t('set_minimap'), t('set_minimap_d'), switchEl('minimap')));
     world.appendChild(setRow(t('set_hints'), t('set_hints_d'), switchEl('hints')));
@@ -309,6 +310,9 @@ window.IVC = window.IVC || {};
       return `<button class="chip ${codexCity === n ? 'active' : ''}" data-c="${n}">${n} <em>${got}/${e2.length}</em></button>`;
     }).join('');
     cw.querySelectorAll('button').forEach(b => b.onclick = () => { codexCity = b.dataset.c; IVC.Audio.play('tap'); renderCodex(); });
+    let cab = document.getElementById('codexCabinet');
+    if (!cab) { cab = document.createElement('div'); cab.id = 'codexCabinet'; cab.className = 'seal-cabinet'; filt.appendChild(cab); }
+    if (IVC.Stamp) IVC.Stamp.renderCabinet(cab);
 
     let items = [];
     if (codexTab === 'eggs') items = eggs;

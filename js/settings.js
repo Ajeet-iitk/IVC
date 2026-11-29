@@ -30,6 +30,7 @@ window.IVC = window.IVC || {};
     fastTravel: true,
     syncUI: false,
     cameraView: 'tilt',
+    stamps: true,
     companion: true,
     companionKind: 'dog'
   };
