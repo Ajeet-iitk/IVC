@@ -43,6 +43,7 @@ window.IVC = window.IVC || {};
     const occ = new Uint8Array(W * H);
     const waterRects = [];
     const smoke = [];
+    const boxes = [];
 
     const at = (x, y) => y * W + x;
     function mark(x, y, w, h, v) {
@@ -209,6 +210,7 @@ window.IVC = window.IVC || {};
       // parapet posts
       px(g, X, Y, 3, 3, shade(wall, 24));
       px(g, X + WW - 3, Y, 3, 3, shade(wall, 24));
+      boxes.push({ x: X, y: Y, w: WW, h: HH, ht: (small ? 9 : 12) + ((tx * 7 + ty * 13) % 6), col: wall });
       mark(tx, ty, tw, th, 1);
       if (r() < 0.18) smoke.push({ x: X + WW / 2, y: Y + 2, t: r() * 6 });
     }
@@ -247,6 +249,10 @@ window.IVC = window.IVC || {};
 
     /* monuments */
     (city.monuments || []).forEach(m => drawMonument(g, m, r, solid, W, H, waterRects));
+    const MON_H = { granary: 22, castle: 22, hall: 18, gate: 24, warehouse: 16, dockgate: 22, acropolis: 12 };
+    (city.monuments || []).forEach(m => {
+      if (MON_H[m.type]) boxes.push({ x: m.x * TILE, y: m.y * TILE, w: (m.w || 1) * TILE, h: (m.h || 1) * TILE, ht: MON_H[m.type], col: m.type === 'granary' ? P.brick : P.brick2 });
+    });
 
     /* force-clear interactive spots */
     (city.artifacts || []).forEach(a => clearSpot(a.x, a.y));
@@ -264,7 +270,7 @@ window.IVC = window.IVC || {};
       mark(tx - rad, ty - rad, rad * 2 + 1, rad * 2 + 1, 0);
     }
 
-    return { base: c, solid, W, H, waterRects, smoke };
+    return { base: c, solid, W, H, waterRects, smoke, boxes };
   }
 
   /* ───────────── MONUMENTS ───────────── */
@@ -555,8 +561,143 @@ window.IVC = window.IVC || {};
     active: false, city: null, render: null, player: null, cam: { x: 0, y: 0 },
     zoom: 2, hour: 8, t: 0, entities: [], particles: [], keys: {}, joy: { x: 0, y: 0 },
     current: null, npcSay: null, running: false, last: 0, dpr: 1, waterAnim: 0,
-    companion: null, zones: [], petBark: 0
+    companion: null, zones: [], petBark: 0,
+    view: { th: 0, sy: 0.72, el: 1, rot: 0 }
   };
+
+  /* ───────────── CAMERA VIEWS ───────────── */
+  const VIEWS = { top: { th: 0, sy: 1, el: 0 }, tilt: { th: 0, sy: 0.72, el: 1 }, iso: { th: Math.PI / 4, sy: 0.5, el: 1 } };
+  const VIEW_ORDER = ['top', 'tilt', 'iso'];
+  const VIEW_NAMES = { top: 'Top-down', tilt: 'Tilted 3D', iso: 'Isometric' };
+  function viewTarget() {
+    const m = VIEWS[IVC.Settings.get('cameraView')] || VIEWS.tilt;
+    return { th: m.th + state.view.rot * Math.PI / 2, sy: m.sy, el: m.el };
+  }
+  function cycleView() {
+    const cur = VIEW_ORDER.indexOf(IVC.Settings.get('cameraView'));
+    const next = VIEW_ORDER[(cur + 1) % VIEW_ORDER.length];
+    IVC.Settings.set('cameraView', next);
+    if (IVC.UI && IVC.UI.toast) IVC.UI.toast('Camera · ' + VIEW_NAMES[next] + '  (V to change, Q / R to rotate)', 'score');
+    IVC.Audio.play('tap');
+  }
+  function rotateView(d) { state.view.rot += d; IVC.Audio.play('tap'); }
+  function vm() {
+    const el = canvasEl(), z = state.zoom, v = state.view, co = Math.cos(v.th), si = Math.sin(v.th), sy = v.sy;
+    const a = z * co, b = z * sy * si, c = -z * si, d = z * sy * co;
+    return { a, b, c, d, e: el.width / 2 - (a * state.cam.x + c * state.cam.y), f: el.height / 2 - (b * state.cam.x + d * state.cam.y), co, si, sy, z, W: el.width, H: el.height };
+  }
+  function project(x, y) { const m = vm(); return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f }; }
+  function unproject(X, Y) {
+    const m = vm(), rx = (X - m.W / 2) / m.z, ry = (Y - m.H / 2) / (m.z * m.sy);
+    return { x: state.cam.x + m.co * rx + m.si * ry, y: state.cam.y - m.si * rx + m.co * ry };
+  }
+  const BREED_NAMES = { dog: 'Sheru', beagle: 'Moti', husky: 'Barfi', dalmatian: 'Chitti', pug: 'Bholu', pariah: 'Kalu', cat: 'Billo', smilodon: 'Dantu' };
+  function petKind() { const k = IVC.Settings.get('companionKind'); return (IVC.PetArt && IVC.PetArt.COL[k]) ? k : 'dog'; }
+
+
+
+  /* ───────────── COMPANION (in-city) ───────────── */
+  function makeCompanion(p) {
+    return {
+      kind: 'companion', id: 'companion', x: p.x + 20, y: p.y + 10, vx: 0, vy: 0, speed: 0,
+      face: 1, dir: 'right', phase: 0, blink: 0, nextBlink: 2, hop: 0, lie: 0, sit: 0,
+      t: 0, say: 0, sayText: '', resting: false, chasing: false, react: 0,
+      act: null, actCool: 4, wander: null, idleT: 0, playerIdle: 0, stuck: 0
+    };
+  }
+  function petSay(c, txt, t) { c.sayText = txt; c.say = t || 1.4; }
+  function patCompanion() {
+    const c = state.companion; if (!c) return;
+    c.hop = 1; c.act = null; c.wander = null;
+    const k = petKind();
+    petSay(c, k === 'cat' ? 'Purr…' : k === 'smilodon' ? 'Mrrow!' : 'Woof!', 1.4);
+    IVC.Audio.play(k === 'cat' ? 'purr' : k === 'smilodon' ? 'roar' : 'bark');
+  }
+  function startCompanionAct(c) {
+    const W_ = [['scratch', 3], ['yawn', 2], ['sniff', 3], ['shake', 2], ['hop', 2], ['look', 3], ['lie', c.playerIdle > 6 && c.idleT > 6 ? 3 : 0], ['bark', 1]];
+    const tot = W_.reduce((a, q) => a + q[1], 0);
+    let r = Math.random() * tot, type = 'look';
+    for (const q of W_) { r -= q[1]; if (r <= 0) { type = q[0]; break; } }
+    const dur = { scratch: 1.8, yawn: 1.6, sniff: 2.2, shake: 1, hop: 1.6, look: 1.4, lie: 9 + Math.random() * 8, bark: 0.8 }[type];
+    c.act = { type: type, t: 0, dur: dur, nextHop: 0.05 };
+    if (type === 'yawn') IVC.Audio.play('whine');
+    if (type === 'bark') { petSay(c, petKind() === 'cat' ? 'Meow.' : 'Woof!', 1); IVC.Audio.play(petKind() === 'cat' ? 'purr' : 'yap'); c.hop = 0.8; }
+    if (type === 'lie') petSay(c, 'Zzz…', 1.2);
+  }
+  function updateCompanion(dt, p) {
+    const c = state.companion;
+    c.t += dt;
+    if (c.say > 0) c.say -= dt;
+    c.nextBlink -= dt; if (c.nextBlink <= 0) { c.blink = 0.16; c.nextBlink = 2.4 + Math.random() * 4.2; }
+    c.blink = Math.max(0, c.blink - dt);
+    c.hop = Math.max(0, c.hop - dt * 3.4);
+    const dxp = p.x - c.x, dyp = p.y - c.y, dist = Math.hypot(dxp, dyp);
+    c.playerIdle = p.moving ? 0 : c.playerIdle + dt;
+    if (p.moving) { c.wander = null; if (c.act && c.act.type === 'lie') petSay(c, '*yawn*', 1); }
+
+    // sit when you are close, get up and follow when you walk away
+    if (!c.wander) {
+      if (c.resting && dist > 56) { c.resting = false; c.act = null; c.hop = 0.7; if (Math.random() < 0.6) IVC.Audio.play('yip'); }
+      else if (!c.resting && dist < 30 && c.speed < 12) c.resting = true;
+    }
+    let tx = p.x, ty = p.y, goal = 24;
+    if (c.wander) { tx = c.wander.x; ty = c.wander.y; goal = 5; }
+    const d = Math.hypot(tx - c.x, ty - c.y);
+    if (!c.chasing && d > goal + 14 && (!c.resting || c.wander)) { c.chasing = true; c.react = 0.12 + Math.random() * 0.1; }
+    if (c.chasing && d <= goal) c.chasing = false;
+    c.react = Math.max(0, c.react - dt);
+    let want = 0;
+    if (c.chasing && !c.react && (!c.resting || c.wander)) {
+      const gait = c.wander ? 30 : d > 130 ? 125 : d > 64 ? 82 : 46;
+      want = Math.min(gait, Math.max(0, d - goal) * 3.2);
+    }
+    const ux = d > 0.001 ? (tx - c.x) / d : 0, uy = d > 0.001 ? (ty - c.y) / d : 0;
+    const dvx = ux * want - c.vx, dvy = uy * want - c.vy, dvl = Math.hypot(dvx, dvy);
+    const cur = Math.hypot(c.vx, c.vy);
+    const acc = want > cur ? 240 : 480;
+    const stp = Math.min(dvl, acc * dt);
+    if (dvl > 0.0001) { c.vx += dvx / dvl * stp; c.vy += dvy / dvl * stp; }
+    const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
+    const bx = canWalk(nx, c.y), by = canWalk(c.x, ny);
+    if (bx) c.x = nx; else c.vx = 0;
+    if (by) c.y = ny; else c.vy = 0;
+    c.speed = Math.hypot(c.vx, c.vy);
+    if (want > 20 && c.speed < 6) c.stuck += dt; else c.stuck = 0;
+    if ((c.stuck > 1.4 && dist > 50) || dist > 260) { c.x = p.x - 6; c.y = p.y + 6; c.vx = c.vy = 0; c.stuck = 0; c.wander = null; }
+
+    // face along the SCREEN direction of travel so it reads correctly from any camera angle
+    const sv = Math.cos(state.view.th) * c.vx - Math.sin(state.view.th) * c.vy;
+    if (sv < -6) c.dir = 'left'; else if (sv > 6) c.dir = 'right';
+    c.face += ((c.dir === 'left' ? -1 : 1) - c.face) * Math.min(1, dt * 15);
+    if (c.speed > 8) { c.phase += Math.min(15, c.speed * dt / (6.5 * 0.78 * 1.3)); c.idleT = 0; }
+    else { c.idleT += dt; c.phase += dt * 1.5; }
+    c.sit = c.resting && c.idleT > 0.8 ? Math.min(1, (c.idleT - 0.8) * 3) : 0;
+    c.lie += (((c.act && c.act.type === 'lie') ? 1 : 0) - c.lie) * Math.min(1, dt * 4);
+
+    // idle life
+    if (c.wander && Math.hypot(c.wander.x - c.x, c.wander.y - c.y) < 8) { c.wander = null; c.resting = true; c.chasing = false; c.act = { type: 'sniff', t: 0, dur: 2, nextHop: 0 }; }
+    if (c.resting && !c.wander) {
+      if (c.act) {
+        c.act.t += dt;
+        if (c.act.type === 'hop' && c.act.t >= c.act.nextHop) { c.hop = 1; c.act.nextHop += 0.5; if (Math.random() < 0.6) IVC.Audio.play('yip'); }
+        if (c.act.type === 'look' && !c.act.turned && c.act.t > c.act.dur * 0.5) { c.act.turned = true; c.dir = c.dir === 'left' ? 'right' : 'left'; }
+        if (c.act.type === 'sniff' && Math.random() < dt * 3) IVC.Audio.play('sniff');
+        if (c.act.t >= c.act.dur) { c.act = null; c.actCool = 2.5 + Math.random() * 4.5; }
+      } else {
+        c.actCool -= dt;
+        if (c.actCool <= 0 && c.idleT > 1.2) startCompanionAct(c);
+        else if (c.playerIdle > 5 && c.idleT > 2.5 && Math.random() < dt * 0.1) {
+          for (let i = 0; i < 8; i++) {
+            const ang = Math.random() * Math.PI * 2, r = 22 + Math.random() * 20;
+            const wx = c.x + Math.cos(ang) * r, wy = c.y + Math.sin(ang) * r;
+            if (canWalk(wx, wy) && Math.hypot(wx - p.x, wy - p.y) < 50) { c.wander = { x: wx, y: wy }; break; }
+          }
+        }
+        if (c.sit > 0.9 && Math.random() < dt * 0.15) IVC.Audio.play('pant');
+      }
+    } else if (c.act) c.act = null;
+    if (dist < 120 && Math.random() < dt * 0.02 && c.say <= 0 && c.resting) { petSay(c, (BREED_NAMES[petKind()] || 'Sheru') + '!', 2); }
+  }
 
   const canvasEl = () => document.getElementById('worldCanvas');
   const minimapEl = () => document.getElementById('minimap');
@@ -578,6 +719,8 @@ window.IVC = window.IVC || {};
       dir: 'down', frame: 0, moving: false, dist: 0
     };
     state.cam.x = state.player.x; state.cam.y = state.player.y;
+    state.view.rot = 0;
+    { const tv = viewTarget(); state.view.th = tv.th; state.view.sy = tv.sy; state.view.el = tv.el; }
 
     state.entities = [];
     (city.monuments || []).forEach(m => {
@@ -622,14 +765,7 @@ window.IVC = window.IVC || {};
       });
     }
     state.companion = null;
-    if (IVC.Settings.get('companion')) {
-      state.companion = {
-        kind: 'companion', id: 'companion',
-        x: state.player.x + 24, y: state.player.y + 8,
-        dir: 'down', frame: 0, name: IVC.Settings.get('companionKind') === 'cat' ? 'Billo' : 'Sheru',
-        mode: 'follow', t: 0, say: 0
-      };
-    }
+    if (IVC.Settings.get('companion')) state.companion = makeCompanion(state.player);
 
     state.active = true;
     IVC.Progress.visit(city.id);
@@ -706,6 +842,9 @@ window.IVC = window.IVC || {};
     const k = e.key.toLowerCase();
     state.keys[k] = down;
     if (down && (k === 'e' || k === 'enter')) { e.preventDefault(); interact(); }
+    if (down && k === 'v') cycleView();
+    if (down && k === 'q') rotateView(-1);
+    if (down && k === 'r') rotateView(1);
     if (down && k === 'm') { e.preventDefault(); IVC.World.togglePlan(); }
     if (down && k === 'i') { e.preventDefault(); IVC.UI.showFeatureIndex(); }
     if (down && k === 'escape') { IVC.World.closePanels(); }
@@ -759,8 +898,10 @@ window.IVC = window.IVC || {};
       down = null;
       if (dist > 14 || dt > 600) return;
       const r = el.getBoundingClientRect();
-      const wx = state.cam.x + (e.clientX - r.left - el.width / 2) / state.zoom;
-      const wy = state.cam.y + (e.clientY - r.top - el.height / 2) / state.zoom;
+      const upj = unproject(e.clientX - r.left, e.clientY - r.top);
+      const wx = upj.x, wy = upj.y;
+      const cp = state.companion;
+      if (cp && Math.hypot(cp.x - wx, cp.y - (wy + 6)) < 20) { patCompanion(); return; }
       let best = null, bd = 1e9;
       state.entities.forEach(en => {
         if (en.kind === 'animal') return;
@@ -784,6 +925,10 @@ window.IVC = window.IVC || {};
   function update(dt) {
     state.t += dt;
     state.waterAnim += dt;
+    {
+      const tv = viewTarget(), vk = Math.min(1, dt * 4.5), v = state.view;
+      v.th += (tv.th - v.th) * vk; v.sy += (tv.sy - v.sy) * vk; v.el += (tv.el - v.el) * vk;
+    }
 
     // time of day
     const spd = IVC.Settings.get('timeSpeed');
@@ -812,10 +957,12 @@ window.IVC = window.IVC || {};
     const len = Math.hypot(dx, dy);
     if (len > 1) { dx /= len; dy /= len; }
     const moving = len > 0.12;
+    const wco = Math.cos(state.view.th), wsi = Math.sin(state.view.th);
+    const wdx = dx * wco + dy * wsi, wdy = -dx * wsi + dy * wco;
     const speed = (IVC.Settings.get('fastTravel') && (K['shift'] || K['shiftleft'])) ? 118 : 72;
     if (moving) {
-      const nx = p.x + dx * speed * dt;
-      const ny = p.y + dy * speed * dt;
+      const nx = p.x + wdx * speed * dt;
+      const ny = p.y + wdy * speed * dt;
       if (canWalk(nx, p.y)) p.x = nx;
       if (canWalk(p.x, ny)) p.y = ny;
       if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? 'right' : 'left';
@@ -830,7 +977,8 @@ window.IVC = window.IVC || {};
 
     // camera follow
     const el = canvasEl();
-    const halfW = el.width / (2 * state.zoom), halfH = el.height / (2 * state.zoom);
+    const flat = Math.abs(Math.sin(state.view.th)) < 0.03 && Math.cos(state.view.th) > 0.97;
+    const halfW = flat ? el.width / (2 * state.zoom) : 0, halfH = flat ? el.height / (2 * state.zoom * state.view.sy) : 0;
     const worldW = state.render.W * TILE, worldH = state.render.H * TILE;
     let tx = p.x, ty = p.y;
     tx = Math.max(halfW, Math.min(worldW - halfW, tx));
@@ -860,41 +1008,11 @@ window.IVC = window.IVC || {};
       } else e.frame = 0;
     });
 
-    // animal companion
+    // animal companion: follows, sits, scratches, naps, wanders — like a dog NPC
     const wantPet = !!IVC.Settings.get('companion');
     if (!wantPet && state.companion) state.companion = null;
-    if (wantPet && !state.companion) {
-      state.companion = {
-        kind: 'companion', id: 'companion', x: p.x + 24, y: p.y + 8,
-        dir: 'down', frame: 0, name: IVC.Settings.get('companionKind') === 'cat' ? 'Billo' : 'Sheru',
-        mode: 'follow', t: 0, say: 0
-      };
-    }
-    if (state.companion) {
-      const pet = state.companion;
-      pet.t += dt;
-      if (pet.say > 0) pet.say -= dt;
-      const dxp = p.x - pet.x, dyp = p.y - pet.y;
-      const dist = Math.hypot(dxp, dyp);
-      const target = pet.mode === 'stay' ? 0 : 30;
-      if (dist > target + 8) {
-        const sp = dist > 110 ? 108 : 82;
-        const nx = pet.x + dxp / dist * sp * dt;
-        const ny = pet.y + dyp / dist * sp * dt;
-        if (canWalk(nx, pet.y)) pet.x = nx;
-        if (canWalk(pet.x, ny)) pet.y = ny;
-        pet.dir = Math.abs(dxp) > Math.abs(dyp) ? (dxp > 0 ? 'right' : 'left') : (dyp > 0 ? 'down' : 'up');
-        pet.frame = Math.floor(pet.t * 7) % 4;
-      } else {
-        pet.frame = 0;
-        // small idle shuffle
-        if (Math.random() < dt * 0.5) pet.dir = ['down', 'left', 'right', 'up'][Math.floor(Math.random() * 4)];
-      }
-      if (dist < 120 && Math.random() < dt * 0.035 && pet.say <= 0) {
-        pet.say = 2.4;
-        IVC.Audio.play('step');
-      }
-    }
+    if (wantPet && !state.companion) state.companion = makeCompanion(p);
+    if (state.companion) updateCompanion(dt, p);
 
     // proximity prompt
     const near = nearest();
@@ -954,27 +1072,28 @@ window.IVC = window.IVC || {};
     const el = canvasEl();
     if (!el || !state.render) return;
     const g = el.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
-    const W = el.width, H = el.height;
-    const z = state.zoom;
-    const viewW = W / z, viewH = H / z;
-    const camX = state.cam.x - viewW / 2, camY = state.cam.y - viewH / 2;
+    const W = el.width, H = el.height, z = state.zoom;
+    const m = vm();
+    const elv = state.view.el;
 
     // sky/void behind map edges
     g.fillStyle = state.hour > 6 && state.hour < 18 ? '#b98a5e' : '#0e1626';
     g.fillRect(0, 0, W, H);
 
-    g.drawImage(state.render.base, camX, camY, viewW, viewH, 0, 0, W, H);
-
-    g.save();
-    g.scale(z, z);
-    g.translate(-camX, -camY);
+    // ground, drawn through the camera matrix
+    g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+    g.drawImage(state.render.base, 0, 0);
+    const cs = [unproject(0, 0), unproject(W, 0), unproject(0, H), unproject(W, H)];
+    const minX = Math.min(cs[0].x, cs[1].x, cs[2].x, cs[3].x), maxX = Math.max(cs[0].x, cs[1].x, cs[2].x, cs[3].x);
+    const minY = Math.min(cs[0].y, cs[1].y, cs[2].y, cs[3].y), maxY = Math.max(cs[0].y, cs[1].y, cs[2].y, cs[3].y);
 
     // water shimmer
     const t = state.waterAnim;
     g.globalAlpha = 0.5;
     state.render.waterRects.forEach(wr => {
-      if (wr.x > camX + viewW || wr.x + wr.w < camX || wr.y > camY + viewH || wr.y + wr.h < camY) return;
+      if (wr.x > maxX || wr.x + wr.w < minX || wr.y > maxY || wr.y + wr.h < minY) return;
       for (let i = 0; i < 5; i++) {
         const yy = wr.y + ((t * 8 + i * 37) % wr.h);
         const xx = wr.x + ((i * 53 + t * 12) % Math.max(1, wr.w - 30));
@@ -993,45 +1112,71 @@ window.IVC = window.IVC || {};
     });
     g.globalAlpha = 1;
 
-    // sort drawables by y
+    // cast shadows of the extruded buildings
+    const boxes = (state.render.boxes || []).filter(b => b.x < maxX + 40 && b.x + b.w > minX - 40 && b.y < maxY + 40 && b.y + b.h > minY - 40);
+    if (elv > 0.02) {
+      g.fillStyle = 'rgba(30,16,8,.24)';
+      boxes.forEach(b => { const o = b.ht * elv; g.fillRect(b.x + o * 0.55, b.y + o * 0.45, b.w, b.h); });
+    }
+
+    // depth-sorted world: buildings and every character together
+    const co = m.co, si = m.si, cx = state.cam.x, cy = state.cam.y;
+    const key = (x, y) => si * (x - cx) + co * (y - cy);
     const draws = [];
     state.entities.forEach(e => {
-      if (e.x < camX - 80 || e.x > camX + viewW + 80 || e.y < camY - 120 || e.y > camY + viewH + 80) return;
-      draws.push(e);
+      if (e.kind === 'monument') return;
+      if (e.x < minX - 70 || e.x > maxX + 70 || e.y < minY - 90 || e.y > maxY + 90) return;
+      draws.push({ k: key(e.x, e.y), e });
     });
-    draws.push({ kind: 'player', x: state.player.x, y: state.player.y });
-    if (state.companion) draws.push(state.companion);
-    draws.sort((a, b) => a.y - b.y);
+    draws.push({ k: key(state.player.x, state.player.y), e: { kind: 'player', x: state.player.x, y: state.player.y } });
+    if (state.companion) draws.push({ k: key(state.companion.x, state.companion.y), e: state.companion });
+    if (elv > 0.02) {
+      boxes.forEach(b => {
+        const ks = [key(b.x, b.y), key(b.x + b.w, b.y), key(b.x + b.w, b.y + b.h), key(b.x, b.y + b.h)];
+        draws.push({ k: Math.max(ks[0], ks[1], ks[2], ks[3]), box: b });
+      });
+    }
+    draws.sort((a, b) => a.k - b.k);
 
-    draws.forEach(e => {
+    draws.forEach(d => {
+      if (d.box) { drawBox(g, m, d.box, elv); return; }
+      const e = d.e;
+      const q = project(e.x, e.y);
+      g.setTransform(z, 0, 0, z, 0, 0);
+      const X = q.x / z, Y = q.y / z;
       if (e.kind === 'companion') {
-        const kind = IVC.Settings.get('companionKind') === 'cat' ? 'cat' : 'dog'; // sabre-tooth cub appears as the cursor pet outside cities
-        PX.drawAnimal(g, e.x, e.y, kind, e.frame || 0, { scale: 1.05 });
+        const kind = petKind();
+        const night = state.hour < 5.8 || state.hour > 18.6;
+        IVC.PetArt.draw(g, X, Y, 0.78, kind, {
+          face: e.face, moving: e.speed > 8, speed: e.speed * 4, phase: e.phase, blink: e.blink,
+          sit: e.sit, lie: e.lie, act: e.act, hop: e.hop, t: state.t, night: night
+        });
         if (e.say > 0) {
           g.globalAlpha = Math.min(1, e.say);
-          drawBubble(g, e.x, e.y - 26, e.name + '!');
+          drawBubble(g, X, Y - 24, e.sayText || ((BREED_NAMES[kind] || 'Sheru') + '!'));
           g.globalAlpha = 1;
         }
       } else if (e.kind === 'player') {
-        PX.drawPerson(g, e.x, e.y, {
+        PX.drawPerson(g, X, Y, {
           dir: state.player.dir, frame: state.player.moving ? state.player.frame : 0,
           scale: 1.35, cloth: P.cloth, top: P.indigo, turban: '#d9c48f', jewellery: true
         });
       } else if (e.kind === 'npc') {
         const n = e.ref;
-        PX.drawPerson(g, e.x, e.y, {
+        PX.drawPerson(g, X, Y, {
           dir: e.dir || 'down', frame: e.frame || 0, scale: (n.scale || 1) * 1.3,
           female: n.female, role: n.role, cloth: n.female ? '#c96a4a' : P.cloth,
           top: n.female ? '#b4462f' : P.indigo, turban: n.role === 'trader' ? '#e0c07a' : null,
           jewellery: true, bare: n.role === 'child'
         });
-        if (state.npcSay && state.npcSay.npc === e) drawBubble(g, e.x, e.y - 42, IVC.i18n.tr(n.line));
+        if (state.npcSay && state.npcSay.npc === e) drawBubble(g, X, Y - 42, IVC.i18n.tr(n.line));
       } else if (e.kind === 'artefact') {
-        drawArtefact(g, e);
+        drawArtefact(g, e, X, Y);
       } else if (e.kind === 'animal') {
-        PX.drawAnimal(g, e.x, e.y, e.ref.kind, e.frame || 0, { scale: 1.35 });
-      } else if (e.kind === 'monument') {
-        // nothing in world space; label below
+        g.globalAlpha = 0.22; g.fillStyle = '#1a0e06';
+        g.beginPath(); g.ellipse(X, Y, 9, 3, 0, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 1;
+        PX.drawAnimal(g, X, Y, e.ref.kind, e.frame || 0, { scale: 1.35 });
       }
     });
 
@@ -1040,23 +1185,70 @@ window.IVC = window.IVC || {};
     const light = lighting(state.hour);
     if (light.a > 0.001) {
       const night = light.a > 0.3;
+      g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = light.color;
       g.globalAlpha = night ? light.a * 0.28 : light.a;
-      g.fillRect(camX, camY, viewW, viewH);
+      g.fillRect(0, 0, W, H);
       g.globalAlpha = 1;
-      if (light.a > 0.22) drawNightLights(g, W, H, camX, camY, z, light);
+      if (light.a > 0.22) drawNightLights(g, W, H, 0, 0, z, light);
+      if (light.a > 0.25) {
+        g.setTransform(z, 0, 0, z, 0, 0);
+        g.globalAlpha = (light.a - 0.25) * 1.4;
+        (state.city.monuments || []).forEach((mm, i) => {
+          if (i % 2) return;
+          const qq = project((mm.x + (mm.w || 1) / 2) * TILE, (mm.y + (mm.h || 1) / 2) * TILE);
+          px(g, qq.x / z - 2, qq.y / z - 2, 4, 3, '#f0c96a');
+        });
+        g.globalAlpha = 1;
+      }
     }
 
-    drawLabels(g, camX, camY, viewW, viewH);
-
-    g.restore();
+    g.setTransform(z, 0, 0, z, 0, 0);
+    drawLabels(g, 0, 0, W / z, H / z);
 
     // vignette
+    g.setTransform(1, 0, 0, 1, 0, 0);
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
     vg.addColorStop(1, 'rgba(10,6,2,.34)');
     g.fillStyle = vg;
     g.fillRect(0, 0, W, H);
+  }
+
+  // an extruded building: visible walls with brick courses and a door, then the roof lifted off the ground
+  function drawBox(g, m, b, elv) {
+    const z = m.z, hh = b.ht * elv * z;
+    const Pj = (x, y) => ({ x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f });
+    const pts = [Pj(b.x, b.y), Pj(b.x + b.w, b.y), Pj(b.x + b.w, b.y + b.h), Pj(b.x, b.y + b.h)];
+    const normals = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (let i = 0; i < 4; i++) {
+      const nx = normals[i][0], ny = normals[i][1];
+      if (m.si * nx + m.co * ny <= 0.02) continue;          // faces away from the camera
+      const A = pts[i], B = pts[(i + 1) % 4];
+      const side = Math.abs(m.co * nx - m.si * ny);
+      g.fillStyle = shade(b.col, Math.round(-6 - side * 22));
+      g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(B.x, B.y - hh); g.lineTo(A.x, A.y - hh); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(40,18,8,.22)'; g.lineWidth = 1;
+      const n = Math.max(2, Math.round(b.ht * elv / 3.5));
+      g.beginPath();
+      for (let k = 1; k < n; k++) { const h2 = hh * k / n; g.moveTo(A.x, A.y - h2); g.lineTo(B.x, B.y - h2); }
+      g.stroke();
+      if (i === 2) {
+        const d0 = { x: A.x + (B.x - A.x) * 0.42, y: A.y + (B.y - A.y) * 0.42 }, d1 = { x: A.x + (B.x - A.x) * 0.58, y: A.y + (B.y - A.y) * 0.58 };
+        const dh = Math.min(hh * 0.6, 9 * z);
+        g.fillStyle = '#2a1a10';
+        g.beginPath(); g.moveTo(d0.x, d0.y); g.lineTo(d1.x, d1.y); g.lineTo(d1.x, d1.y - dh); g.lineTo(d0.x, d0.y - dh); g.closePath(); g.fill();
+      }
+      g.fillStyle = 'rgba(20,10,4,.28)';
+      g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.lineTo(B.x, B.y - 2); g.lineTo(A.x, A.y - 2); g.closePath(); g.fill();
+    }
+    // roof: the baked top view, lifted
+    g.setTransform(m.a, m.b, m.c, m.d, m.e, m.f - hh);
+    g.drawImage(state.render.base, b.x, b.y, b.w, b.h, b.x, b.y, b.w, b.h);
+    g.strokeStyle = 'rgba(255,226,180,.38)'; g.lineWidth = 1.4 / z;
+    g.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /* ───────────── NIGHT LIGHTS ───────────── */
@@ -1085,7 +1277,7 @@ window.IVC = window.IVC || {};
     (state.render.smoke || []).forEach(s => sources.push({ x: s.x, y: s.y + 6, r: 44, warm: 1, flick: 0.14, seed: s.x }));
     n.globalCompositeOperation = 'destination-out';
     sources.forEach(s => {
-      const sx = (s.x - camX) * z, sy = (s.y - camY) * z;
+      const _q = project(s.x, s.y), sx = _q.x, sy = _q.y;
       const r = s.r * z * (1 + Math.sin(t * 9 + (s.seed || 0)) * s.flick);
       if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
       const gr = n.createRadialGradient(sx, sy, r * 0.05, sx, sy, r);
@@ -1101,7 +1293,7 @@ window.IVC = window.IVC || {};
     // warm additive glow where the light falls
     g.globalCompositeOperation = 'lighter';
     sources.forEach(s => {
-      const sx = (s.x - camX) * z, sy = (s.y - camY) * z;
+      const _q = project(s.x, s.y), sx = _q.x, sy = _q.y;
       const r = s.r * z * 0.8 * (1 + Math.sin(t * 9 + (s.seed || 0)) * s.flick);
       if (sx < -r || sy < -r || sx > W + r || sy > H + r) return;
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, r);
@@ -1125,25 +1317,22 @@ window.IVC = window.IVC || {};
     g.restore();
   }
 
-  function drawArtefact(g, e) {
+  function drawArtefact(g, e, X, Y) {
     const a = e.ref;
     const found = IVC.Progress.hasEgg(state.city.id + ':' + a.id) || IVC.Progress.hasArtefact(state.city.id + ':' + a.id);
-    // pedestal
-    px(g, e.x - 12, e.y - 4, 24, 6, 'rgba(40,24,12,.22)');
-    px(g, e.x - 9, e.y - 7, 18, 6, P.stone2);
-    px(g, e.x - 8, e.y - 8, 16, 2, P.stone);
+    px(g, X - 12, Y - 4, 24, 6, 'rgba(40,24,12,.22)');
+    px(g, X - 9, Y - 7, 18, 6, P.stone2);
+    px(g, X - 8, Y - 8, 16, 2, P.stone);
     const bob = Math.sin(state.t * 2 + e.x) * 2;
     const art = PX.artefact(a.art, 40);
-    g.drawImage(art, Math.round(e.x - 20), Math.round(e.y - 46 + bob), 40, 40);
-    // sparkle
+    g.drawImage(art, Math.round(X - 20), Math.round(Y - 46 + bob), 40, 40);
     if (a.egg && !found && IVC.Settings.get('hints')) {
       const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
       if (d < 90) {
-        const al = 0.4 + Math.sin(state.t * 6) * 0.35;
-        g.globalAlpha = al;
-        const sx = e.x + 14, sy = e.y - 40 + Math.sin(state.t * 3) * 3;
-        px(g, sx - 1, sy - 4, 2, 9, P.gold2);
-        px(g, sx - 4, sy - 1, 9, 2, P.gold2);
+        g.globalAlpha = 0.4 + Math.sin(state.t * 6) * 0.35;
+        const spx = X + 14, spy = Y - 40 + Math.sin(state.t * 3) * 3;
+        px(g, spx - 1, spy - 4, 2, 9, P.gold2);
+        px(g, spx - 4, spy - 1, 9, 2, P.gold2);
         g.globalAlpha = 1;
       }
     }
@@ -1188,7 +1377,8 @@ window.IVC = window.IVC || {};
     if (!IVC.Settings.get('labels')) return;
     const p = state.player;
     const items = [];
-    const inView = (x, y, pad) => x > camX - (pad || 80) && x < camX + viewW + (pad || 80) && y > camY - (pad || 80) && y < camY + viewH + (pad || 80);
+    const zz = state.zoom;
+    const inView = (x, y, pad) => { const q = project(x, y); pad = (pad || 80) * zz; return q.x > -pad && q.x < viewW * zz + pad && q.y > -pad && q.y < viewH * zz + pad; };
 
     // zone labels — broad, teal, always in view
     (state.zones || []).forEach(z => {
@@ -1228,6 +1418,7 @@ window.IVC = window.IVC || {};
     });
 
     // nearest first, then avoid overlaps
+    items.forEach(it => { const q = project(it.x, it.y); it.x = q.x / zz; it.y = q.y / zz; });
     items.sort((a, b) => a.d - b.d);
     const boxes = [];
     let count = 0;
@@ -1469,7 +1660,7 @@ window.IVC = window.IVC || {};
 
   /* ───────────── PUBLIC ───────────── */
   IVC.World = {
-    enter, exit, resize, togglePlan, closePanels, nextQuest, updateQuest, updateHUD,
+    cycleView, rotateView, enter, exit, resize, togglePlan, closePanels, nextQuest, updateQuest, updateHUD,
     get city() { return state.city; },
     get hour() { return state.hour; },
     setHour(h) { state.hour = h; updateClock(); },

@@ -165,6 +165,11 @@ window.IVC = window.IVC || {};
     world.appendChild(setRow(t('set_hints'), t('set_hints_d'), switchEl('hints')));
     world.appendChild(setRow(t('set_speedrun'), t('set_speedrun_d'), switchEl('fastTravel')));
     world.appendChild(setRow(t('set_sync'), t('set_sync_d'), switchEl('syncUI')));
+    world.appendChild(setRow(t('set_camera'), t('set_camera_d'), selectEl('cameraView', [
+      { label: t('view_tilt'), value: 'tilt' },
+      { label: t('view_iso'), value: 'iso' },
+      { label: t('view_top'), value: 'top' }
+    ])));
     world.appendChild(setRow(t('set_companion'), t('set_companion_d'), switchEl('companion')));
     world.appendChild(setRow(t('set_companion_kind'), t('set_companion_kind_d'), selectEl('companionKind', [
       { label: t('breed_dog'), value: 'dog' },
@@ -405,6 +410,10 @@ window.IVC = window.IVC || {};
       // reuse the world's interaction via synthetic E key
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     };
+    const hudView = document.getElementById('hudViewBtn');
+    if (hudView) hudView.onclick = () => IVC.World.cycleView();
+    const hudRot = document.getElementById('hudRotBtn');
+    if (hudRot) hudRot.onclick = () => IVC.World.rotateView(1);
     const hudMap = document.getElementById('hudMapBtn');
     if (hudMap) hudMap.onclick = () => IVC.World.togglePlan();
     const hudIndex = document.getElementById('hudIndexBtn');
@@ -415,6 +424,7 @@ window.IVC = window.IVC || {};
     if (hudHelp) hudHelp.onclick = () => modal('Controls', `
       <p><b>Walk</b> — WASD / arrow keys, or drag the joystick on mobile.</p>
       <p><b>Inspect</b> — stand near a glowing marker and press <kbd>E</kbd>, or tap it.</p>
+      <p><b>Camera</b> — <kbd>V</kbd> cycles top-down / tilted 3D / isometric, <kbd>Q</kbd> and <kbd>R</kbd> rotate it.</p>
       <p><b>City plan</b> — <kbd>M</kbd> or the ▦ button. <b>Close</b> — <kbd>Esc</kbd>.</p>
       <p><b>Fast travel</b> — hold <kbd>Shift</kbd> while walking (if enabled in Settings).</p>
       <p>Gold sparkles mark hidden details. They only appear when you are close.</p>`, 'FIELD MANUAL');

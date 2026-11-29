@@ -25,6 +25,7 @@ window.IVC = window.IVC || {};
     reduceMotion: false,
     fastTravel: true,
     syncUI: false,
+    cameraView: 'tilt',
     companion: true,
     companionKind: 'dog'
   };

@@ -517,6 +517,55 @@ window.IVC = window.IVC || {};
     g.restore();
   }
 
+  /* Shared sprite renderer: also used by the in-city companion (js/world.js). */
+  function drawSprite(ctx, x, y, s, k, o) {
+    const sg = g, sb = pet.blink, sp = pet.phase, st = t, sa = gaitAmp, ss = pet.speed;
+    g = ctx; pet.blink = o.blink || 0; pet.phase = o.phase || 0; t = o.t || 0; pet.speed = o.speed || 0;
+    const c = COL[k] || COL.dog;
+    const spd = o.speed || 0, moving = !!o.moving;
+    gaitAmp = 1.4 + Math.min(2.6, spd / 260);
+    const lie = o.lie || 0, sit = (o.sit || 0) * (1 - lie);
+    const ac = o.act || null, at = ac ? ac.type : '';
+    const hop = Math.sin((o.hop || 0) * Math.PI) * 7 * (s / 1.5);
+    const bob = moving ? Math.abs(Math.sin(pet.phase * 1.7)) * (0.7 + Math.min(1.8, spd / 380)) * s * 0.55 : Math.sin(t * 2.1) * 0.35 * (s / 1.5);
+    const wag = tailWag(moving);
+    g.save();
+    g.translate(x, y - hop - bob);
+    drawShadow(0, 0, 13 * s * 0.5);
+    g.scale((o.face === undefined ? 1 : o.face) * s, s);
+    if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
+    if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
+    if (lie > 0.02) g.scale(1, 1 - 0.3 * lie);
+    if (at === 'sniff') { g.translate(-6, -4); g.rotate(0.3 + Math.sin(t * 14) * 0.04); g.translate(6, 4); }
+    if (at === 'shake') g.rotate(Math.sin(t * 46) * 0.17 * (1 - ac.t / ac.dur));
+    if (at === 'yawn') { g.translate(-6, -4); g.rotate(-0.12 * Math.sin(Math.min(1, ac.t / 0.4) * Math.PI / 2)); g.translate(6, 4); }
+    if (k === 'smilodon') drawSmilodon(c, moving, sit, wag);
+    else if (k === 'cat') drawCat(c, moving, sit, wag);
+    else drawDog(c, moving, sit, wag);
+    if (at === 'yawn' && Math.sin(Math.min(1, ac.t / 0.5) * Math.PI) > 0.3) px(11.5, -8.5 + sit, 3.2, 2.4, '#b8453a');
+    if (at === 'scratch') {
+      const sw = Math.sin(t * 34);
+      px(1.5 + sw * 1.2, -7 + sit * 2, 2, 1.6, c.dark);
+      px(-0.5 + sw * 1.2, -5.5 + sit * 2, 2, 1.6, c.dark);
+    }
+    if (o.night) {
+      g.globalAlpha = 0.7 + Math.sin(t * 4) * 0.25; g.fillStyle = '#ffe9a8';
+      g.fillRect(8.2, -7.4 + sit, 1.2, 1.2); g.globalAlpha = 1;
+    }
+    g.restore();
+    if (lie > 0.6) {
+      g.font = '700 ' + Math.round(5 + s * 3) + 'px "Courier New", monospace';
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.6 + i / 3) % 1;
+        g.globalAlpha = (1 - ph) * lie;
+        g.fillText('z', x + 8 * s + ph * 8, y - 14 * s - ph * 12);
+      }
+      g.globalAlpha = 1;
+    }
+    g = sg; pet.blink = sb; pet.phase = sp; t = st; gaitAmp = sa; pet.speed = ss;
+  }
+
   function paint() {
     if (!g) return;
     g.clearRect(0, 0, W, H);
@@ -693,5 +742,6 @@ window.IVC = window.IVC || {};
     refresh();
   }
 
+  IVC.PetArt = { draw: drawSprite, COL: COL };
   IVC.Pet = { init, refresh, get element() { return cv; } };
 })(window.IVC);

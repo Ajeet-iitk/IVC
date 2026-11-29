@@ -208,6 +208,11 @@ window.IVC = window.IVC || {};
     breed_dalmatian: { en: 'Dalmatian · Chitti', hi: 'डालमेशियन · चित्ती', hing: 'Dalmatian · Chitti' },
     breed_pug: { en: 'Pug · Bholu', hi: 'पग · भोलू', hing: 'Pug · Bholu' },
     breed_pariah: { en: 'Indian pariah · Kalu', hi: 'देसी कुत्ता · कालू', hing: 'Desi pariah · Kalu' },
+    set_camera: { en: 'Camera view', hi: 'कैमरा दृश्य', hing: 'Camera view' },
+    set_camera_d: { en: 'Tilted 3D, isometric or flat top-down. In a city press V to switch, Q and R to rotate.', hi: 'झुका 3D, आइसोमेट्रिक या सपाट ऊपरी दृश्य। शहर में V से बदलें, Q और R से घुमाएँ।', hing: 'Tilted 3D, isometric ya flat top-down. City mein V se badlo, Q aur R se ghumao.' },
+    view_tilt: { en: 'Tilted 3D', hi: 'झुका 3D', hing: 'Tilted 3D' },
+    view_iso: { en: 'Isometric', hi: 'आइसोमेट्रिक', hing: 'Isometric' },
+    view_top: { en: 'Top-down', hi: 'ऊपर से', hing: 'Top-down' },
     companion_cat: { en: 'Cat · Billo', hi: 'बिल्ली · बिल्लो', hing: 'Cat · Billo' },
 
     /* museum */    nav_museum: { en: 'Museum', hi: 'संग्रहालय', hing: 'Museum' },
