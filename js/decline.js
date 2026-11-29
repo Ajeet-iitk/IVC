@@ -113,7 +113,7 @@ window.IVC = window.IVC || {};
   ];
 
   let points = 12, alloc = { water: 0, trade: 0, farm: 0, gov: 0 }, health = 100, running = false, log = [], timers = [];
-  let active = false;
+  let active = false, verdict = '';
 
   function tr(o) { return IVC.i18n.tr(o); }
 
@@ -124,11 +124,13 @@ window.IVC = window.IVC || {};
     THEORIES.forEach(t => {
       const card = document.createElement('article');
       card.className = 'theory-card status-' + t.status;
+      card.style.setProperty('--i', THEORIES.indexOf(t));
       card.innerHTML = `
+        <span class="tc-num">${String(THEORIES.indexOf(t) + 1).padStart(2, '0')}</span>
         <div class="tc-top"><span class="tc-icon">${t.icon}</span><span class="tc-status">${t.status.toUpperCase()}</span></div>
         <h3>${tr(t.title)}</h3>
         <p>${tr(t.summary)}</p>
-        <div class="tc-evidence"><b>Evidence</b><p>${tr(t.evidence)}</p></div>
+        <div class="tc-evidence"><div class="tc-ev-in"><b>Evidence</b><p>${tr(t.evidence)}</p></div></div>
         <div class="tc-actions"><button class="tc-toggle">Read the evidence</button><button class="tc-sim">▶ Show in the valley</button></div>`;
       card.querySelector('.tc-sim').onclick = () => {
         const map = { river: [0.95, 0.08, 0.95], monsoon: [0.08, 0.7, 0.95], trade: [0.95, 0.95, 0.06], internal: [0.6, 0.6, 0.5], migration: [0.5, 0.45, 0.45], multi: [0.22, 0.2, 0.18] };
@@ -141,6 +143,11 @@ window.IVC = window.IVC || {};
       };
       wrap.appendChild(card);
     });
+    const cards = Array.from(wrap.querySelectorAll('.theory-card'));
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+      cards.forEach(c => io.observe(c));
+    } else cards.forEach(c => c.classList.add('in'));
   }
 
   function statValue(id) { return alloc[id] || 0; }
@@ -149,16 +156,28 @@ window.IVC = window.IVC || {};
     const pointsEl = document.getElementById('dsimPoints');
     if (pointsEl) pointsEl.textContent = points;
     const bars = document.getElementById('dsimBars');
-    if (bars) {
+    if (bars && !bars.dataset.ready) {
+      bars.dataset.ready = '1';
       bars.innerHTML = `
         <div class="dsim-health">
-          <div class="dh-label"><span>City health</span><b>${Math.max(0, Math.round(health))}%</b></div>
-          <div class="dh-track"><i style="width:${Math.max(0, health)}%;background:${health > 55 ? '#8a9a5b' : health > 25 ? '#d8a94a' : '#b5432c'}"></i></div>
+          <div class="dh-label"><span>City health</span><b id="dhVal">100%</b></div>
+          <div class="dh-track"><i id="dhFill"></i><u></u><u></u><u></u></div>
         </div>` + STATS.map(s => `
         <div class="dsim-stat" style="--sc:${s.color}">
-          <div class="ds-label"><span>${s.icon} ${IVC.i18n.t('decline_' + s.id)}</span><b>${statValue(s.id)}</b></div>
-          <div class="ds-track"><i style="width:${statValue(s.id) / 6 * 100}%"></i></div>
+          <div class="ds-label"><span>${s.icon} ${IVC.i18n.t('decline_' + s.id)}</span><b data-sv="${s.id}">0</b></div>
+          <div class="ds-track"><i data-sf="${s.id}"></i></div>
         </div>`).join('');
+    }
+    if (bars) {
+      const hv = Math.max(0, Math.round(health));
+      const fill = document.getElementById('dhFill'), val = document.getElementById('dhVal');
+      if (fill) { fill.style.width = hv + '%'; fill.style.background = health > 55 ? '#8a9a5b' : health > 25 ? '#d8a94a' : '#b5432c'; }
+      if (val) val.textContent = hv + '%';
+      STATS.forEach(s => {
+        const f = bars.querySelector('[data-sf="' + s.id + '"]'), v = bars.querySelector('[data-sv="' + s.id + '"]');
+        if (f) f.style.width = (statValue(s.id) / 6 * 100) + '%';
+        if (v) v.textContent = statValue(s.id);
+      });
     }
     const controls = document.getElementById('dsimControls');
     if (controls) {
@@ -176,6 +195,9 @@ window.IVC = window.IVC || {};
     const startBtn = document.getElementById('dsimStart');
     if (startBtn) startBtn.disabled = running || points > 0;
     const logEl = document.getElementById('dsimLog');
+    let vEl = document.getElementById('dsimVerdict');
+    if (!vEl && logEl) { vEl = document.createElement('div'); vEl.id = 'dsimVerdict'; logEl.parentNode.insertBefore(vEl, logEl); }
+    if (vEl) { vEl.className = 'dsim-verdict' + (verdict ? ' show ' + (verdict === 'ENDURES' ? 'good' : 'bad') : ''); vEl.innerHTML = verdict ? '<span>THE CITY</span><b>' + verdict + '</b><i>' + Math.max(0, Math.round(health)) + '% health</i>' : ''; }
     if (logEl) {
       logEl.innerHTML = log.map(l => `<p class="log-${l.kind}"><span>${l.icon}</span>${tr(l.text)}</p>`).join('');
     }
@@ -195,7 +217,7 @@ window.IVC = window.IVC || {};
   function reset() {
     timers.forEach(t => clearTimeout(t));
     timers = [];
-    points = 12; alloc = { water: 0, trade: 0, farm: 0, gov: 0 }; health = 100; running = false; log = [];
+    points = 12; alloc = { water: 0, trade: 0, farm: 0, gov: 0 }; health = 100; running = false; log = []; verdict = '';
     renderSim();
     IVC.Audio.play('page');
   }
@@ -204,6 +226,8 @@ window.IVC = window.IVC || {};
     const def = statValue(shock.a) + statValue(shock.b);
     const damage = Math.max(0, shock.power - def) * 4;
     health = Math.max(0, health - damage);
+    const simEl = document.getElementById('declineSim');
+    if (simEl && damage > 0) { simEl.classList.remove('hit'); void simEl.offsetWidth; simEl.classList.add(damage > 8 ? 'hit-hard' : 'hit'); setTimeout(() => simEl.classList.remove('hit', 'hit-hard'), 700); }
     const kind = damage === 0 ? 'good' : damage <= 8 ? 'ok' : 'bad';
     log.push({
       icon: shock.icon, kind,
@@ -220,6 +244,7 @@ window.IVC = window.IVC || {};
   function run() {
     if (running || points > 0) return;
     running = true;
+    verdict = '';
     log = [];
     health = 100;
     renderSim();
@@ -239,6 +264,7 @@ window.IVC = window.IVC || {};
               text: survived ? { en: 'The city bends but survives. Its institutions adapt.', hi: 'शहर झुकता है, पर बच जाता है। उसकी संस्थाएँ ढल जाती हैं।', hing: 'City bends, par survive karti hai. Institutions adapt.' }
                 : { en: 'The city empties. Its people move, not vanish.', hi: 'शहर खाली हो जाता है। लोग जाते हैं, मिटते नहीं।', hing: 'City khaali. Log jaate hain, mitte nahi.' }
             });
+            verdict = survived ? 'ENDURES' : 'EMPTIES';
             renderSim();
             IVC.Audio.play(survived ? 'success' : 'unlock');
           }
@@ -261,6 +287,7 @@ window.IVC = window.IVC || {};
   }
   function refresh() {
     if (!active) return;
+    const bb = document.getElementById('dsimBars'); if (bb) delete bb.dataset.ready;
     if (IVC.Valley) IVC.Valley.refresh();
     buildTheories();
     renderSim();

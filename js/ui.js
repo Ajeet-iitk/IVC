@@ -7,6 +7,7 @@ window.IVC = window.IVC || {};
 
   let toastTimer = null;
   let codexTab = 'eggs';
+  let codexCity = 'all';
 
   function toast(msg, type) {
     const el = document.getElementById('toast');
@@ -187,6 +188,10 @@ window.IVC = window.IVC || {};
     sound.appendChild(setRow(t('set_music'), t('set_music_d'), switchEl('music')));
     sound.appendChild(setRow(t('set_music_vol'), '', rangeEl('musicVol', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
     sound.appendChild(setRow(t('set_track'), '', selectEl('track', (IVC.Audio.TRACKS || []).map((tr, i) => ({ label: tr.name, value: i })))));
+    sound.appendChild(setRow('Tempo', 'Speed up or slow down the music.', rangeEl('musicTempo', 0.6, 1.6, 0.05, v => '×' + (+v).toFixed(2))));
+    sound.appendChild(setRow('Hall reverb', 'How much room the music sits in.', rangeEl('musicReverb', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
+    sound.appendChild(setRow('Shuffle', 'Change the track every minute or two.', switchEl('shuffle')));
+    sound.appendChild(setRow('Time-aware mood', 'Dawn, market, caravan, night — the music follows the hour (the city clock when you are in a city).', switchEl('autoMood')));
     sound.appendChild(setRow(t('set_sfx'), t('set_sfx_d'), switchEl('sfx')));
     sound.appendChild(setRow(t('set_sfx_vol'), '', rangeEl('sfxVol', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
 
@@ -288,16 +293,35 @@ window.IVC = window.IVC || {};
     const count = document.getElementById('codexCount');
     if (count) count.textContent = foundEggs + ' of ' + eggs.length + ' ' + IVC.i18n.t('eggs_found');
 
+    // milestone seals and a per-city shelf
+    let filt = document.getElementById('codexFilters');
+    if (!filt) {
+      filt = document.createElement('div'); filt.id = 'codexFilters'; filt.className = 'codex-filters';
+      filt.innerHTML = '<div class="codex-badges" id="codexBadges"></div><div class="codex-cities" id="codexCities"></div>';
+      grid.parentNode.insertBefore(filt, grid);
+    }
+    const MILES = [[1, 'First sign', '◇'], [8, 'Wanderer', '✦'], [18, 'Surveyor', '▦'], [28, 'Archaeologist', '❖'], [eggs.length, 'Keeper of Meluhha', '✺']];
+    document.getElementById('codexBadges').innerHTML = MILES.map(m => `<div class="cx-badge ${foundEggs >= m[0] ? 'got' : ''}" title="${m[1]} · ${m[0]} eggs"><span>${m[2]}</span><b>${m[1]}</b><i>${m[0]}</i></div>`).join('');
+    const cityNames = Array.from(new Set(eggs.concat(arts).map(i => i.city)));
+    const cw = document.getElementById('codexCities');
+    cw.innerHTML = '<button class="chip ' + (codexCity === 'all' ? 'active' : '') + '" data-c="all">All cities</button>' + cityNames.map(n => {
+      const e2 = eggs.filter(x => x.city === n), got = e2.filter(x => IVC.Progress.hasEgg(x.key)).length;
+      return `<button class="chip ${codexCity === n ? 'active' : ''}" data-c="${n}">${n} <em>${got}/${e2.length}</em></button>`;
+    }).join('');
+    cw.querySelectorAll('button').forEach(b => b.onclick = () => { codexCity = b.dataset.c; IVC.Audio.play('tap'); renderCodex(); });
+
     let items = [];
     if (codexTab === 'eggs') items = eggs;
     else if (codexTab === 'artefacts') items = arts;
     else items = eggs.concat(arts);
+    if (codexCity !== 'all') items = items.filter(i => i.city === codexCity);
 
     grid.innerHTML = '';
-    items.forEach(it => {
+    items.forEach((it, idx) => {
       const found = it.egg ? IVC.Progress.hasEgg(it.key) : IVC.Progress.hasArtefact(it.key);
       const card = document.createElement('article');
-      card.className = 'codex-card' + (found ? '' : ' locked');
+      card.className = 'codex-card' + (found ? '' : ' locked') + (it.egg ? ' egg' : '');
+      card.style.setProperty('--i', idx % 12);
       const name = found ? IVC.i18n.tr(it.name) : IVC.i18n.t('undiscovered');
       const desc = found ? IVC.i18n.tr(it.meta) : IVC.i18n.t('locked_hint');
       card.innerHTML = `
@@ -371,9 +395,21 @@ window.IVC = window.IVC || {};
         const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
         const p = Math.min(1, Math.max(0, window.scrollY / max));
         road.style.setProperty('--p', p.toFixed(4));
+        // the navbar tucks away while you read downwards and returns when you scroll back up
+        const nav = document.getElementById('topnav'), y = window.scrollY;
+        const mp = document.getElementById('musicPanel'), nl = document.getElementById('navLinks');
+        const holdOpen = (nl && nl.classList.contains('open')) || (mp && !mp.hidden);
+        if (nav) {
+          if (y < 90 || y < upd.lastY - 4 || holdOpen) nav.classList.remove('nav-hidden');
+          else if (y > upd.lastY + 6) nav.classList.add('nav-hidden');
+        }
+        upd.lastY = y;
         road.classList.toggle('moving', true);
         clearTimeout(upd.t); upd.t = setTimeout(() => road.classList.remove('moving'), 160);
       };
+      upd.lastY = window.scrollY;
+      const navEl = document.getElementById('topnav');
+      if (navEl) navEl.addEventListener('focusin', () => navEl.classList.remove('nav-hidden'));
       window.addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
       upd();
     }
@@ -405,6 +441,62 @@ window.IVC = window.IVC || {};
       IVC.Audio.play('tap');
       setTimeout(() => IVC.Home && IVC.Home.onTheme(), 60);
     };
+
+    // ── music player ──
+    const mBtn = document.getElementById('musicBtn'), mPanel = document.getElementById('musicPanel');
+    if (mBtn && mPanel) {
+      const row = (label, key, min, max, step, fmt) => `<label class="mp-slider"><span>${label}<b data-mv="${key}"></b></span><input type="range" data-mk="${key}" min="${min}" max="${max}" step="${step}"></label>`;
+      mPanel.innerHTML = `
+        <div class="mp-now"><div class="mp-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="mp-title"><b id="mpName">—</b><span id="mpDesc"></span></div></div>
+        <div class="mp-ctrl">
+          <button type="button" id="mpPrev" aria-label="Previous track">⏮</button>
+          <button type="button" id="mpPlay" class="big" aria-label="Play or pause">▶</button>
+          <button type="button" id="mpNext" aria-label="Next track">⏭</button>
+        </div>
+        ${row('Volume', 'musicVol', 0, 1, 0.05)}${row('Tempo', 'musicTempo', 0.6, 1.6, 0.05)}${row('Hall reverb', 'musicReverb', 0, 1, 0.05)}
+        <div class="mp-toggles">
+          <button type="button" class="mp-tog" data-tg="shuffle">⇄ Shuffle</button>
+          <button type="button" class="mp-tog" data-tg="autoMood">☀ Time-aware</button>
+        </div>
+        <div class="mp-list" id="mpList"></div>`;
+      const tracks = IVC.Audio.TRACKS;
+      const list = mPanel.querySelector('#mpList');
+      list.innerHTML = tracks.map((tr, i) => `<button type="button" class="mp-track" data-i="${i}"><i>${String(i + 1).padStart(2, '0')}</i><span><b>${tr.name}</b><em>${tr.desc || ''}</em></span></button>`).join('');
+      const fmt = { musicVol: v => Math.round(v * 100) + '%', musicTempo: v => '×' + (+v).toFixed(2), musicReverb: v => Math.round(v * 100) + '%' };
+      const paint = () => {
+        const S = IVC.Settings.all(), i = Math.max(0, Math.min(tracks.length - 1, S.track | 0));
+        mPanel.querySelector('#mpName').textContent = tracks[i].name;
+        mPanel.querySelector('#mpDesc').textContent = tracks[i].desc || '';
+        const playing = !!S.music;
+        mPanel.querySelector('#mpPlay').textContent = playing ? '❚❚' : '▶';
+        mPanel.classList.toggle('playing', playing);
+        mBtn.classList.toggle('playing', playing);
+        mPanel.querySelectorAll('[data-mk]').forEach(inp => {
+          const k = inp.dataset.mk;
+          if (document.activeElement !== inp) inp.value = S[k];
+          mPanel.querySelector('[data-mv="' + k + '"]').textContent = fmt[k](S[k]);
+        });
+        mPanel.querySelectorAll('.mp-tog').forEach(b => b.classList.toggle('on', !!S[b.dataset.tg]));
+        list.querySelectorAll('.mp-track').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+      };
+      mPanel.querySelectorAll('[data-mk]').forEach(inp => inp.addEventListener('input', () => { IVC.Settings.set(inp.dataset.mk, parseFloat(inp.value)); }));
+      mPanel.querySelectorAll('.mp-tog').forEach(b => b.onclick = () => {
+        const k = b.dataset.tg; const v = !IVC.Settings.get(k);
+        IVC.Settings.set(k, v);
+        if (k === 'autoMood' && v) IVC.Settings.set('shuffle', false);
+        if (k === 'shuffle' && v) IVC.Settings.set('autoMood', false);
+        IVC.Audio.play('tap');
+      });
+      list.querySelectorAll('.mp-track').forEach(b => b.onclick = () => { IVC.Audio.unlock(); IVC.Settings.set('autoMood', false); IVC.Audio.setTrack(+b.dataset.i); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); });
+      mPanel.querySelector('#mpPlay').onclick = () => { IVC.Audio.unlock(); IVC.Settings.set('music', !IVC.Settings.get('music')); };
+      mPanel.querySelector('#mpNext').onclick = () => { IVC.Audio.unlock(); IVC.Audio.next(); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); };
+      mPanel.querySelector('#mpPrev').onclick = () => { IVC.Audio.unlock(); IVC.Audio.prev(); if (!IVC.Settings.get('music')) IVC.Settings.set('music', true); };
+      mBtn.onclick = () => { mPanel.hidden = !mPanel.hidden; mBtn.setAttribute('aria-expanded', mPanel.hidden ? 'false' : 'true'); if (!mPanel.hidden) paint(); IVC.Audio.play('tap'); };
+      document.addEventListener('pointerdown', e => { if (!mPanel.hidden && !mPanel.contains(e.target) && !mBtn.contains(e.target)) { mPanel.hidden = true; mBtn.setAttribute('aria-expanded', 'false'); } });
+      IVC.Settings.onChange(paint);
+      paint();
+    }
 
     const soundBtn = document.getElementById('soundBtn');
     if (soundBtn) soundBtn.onclick = () => {

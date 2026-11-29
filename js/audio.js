@@ -9,10 +9,18 @@ window.IVC = window.IVC || {};
   let lastStep = 0;
 
   const TRACKS = [
-    { name: 'Indus Dawn', root: 146.83, scale: [0, 2, 3, 5, 7, 9, 10], tempo: 0.62, flute: 0.55, drone: 0.055, wave: 0 },
-    { name: 'Citadel Nights', root: 130.81, scale: [0, 1, 4, 5, 7, 8, 11], tempo: 0.92, flute: 0.32, drone: 0.065, wave: 0 },
-    { name: 'Lothal Tide', root: 164.81, scale: [0, 1, 3, 5, 7, 8, 10], tempo: 0.5, flute: 0.42, drone: 0.045, wave: 0.05 }
+    { name: 'Indus Dawn', desc: 'Slow raga · flute over a tanpura drone', root: 146.83, scale: [0, 2, 3, 5, 7, 9, 10], tempo: 0.62, drone: 0.055, wave: 0 },
+    { name: 'Citadel Nights', desc: 'Minor colours · steady frame drum', root: 130.81, scale: [0, 1, 4, 5, 7, 8, 11], tempo: 0.92, drone: 0.065, wave: 0 },
+    { name: 'Lothal Tide', desc: 'Sea wash · gentle plucked strings', root: 164.81, scale: [0, 1, 3, 5, 7, 8, 10], tempo: 0.5, drone: 0.045, wave: 0.05 },
+    { name: 'Bazaar Tabla', desc: 'Busy market rhythm · quick plucks', root: 155.56, scale: [0, 2, 4, 5, 7, 9, 11], tempo: 0.34, pluckP: 0.88, fluteP: 0.12, drumP: 0.95, drone: 0.04 },
+    { name: 'Desert Caravan', desc: 'Low drone · slow hoofbeats', root: 123.47, scale: [0, 2, 3, 7, 8], tempo: 0.78, fluteP: 0.3, drumP: 0.6, drone: 0.075 },
+    { name: 'Monsoon Rain', desc: 'Rain on mud brick · soft flute', root: 174.61, scale: [0, 2, 5, 7, 9], tempo: 0.7, pluckP: 0.45, fluteP: 0.28, drumP: 0, rain: 0.1, drone: 0.05 },
+    { name: 'Starlit Mound', desc: 'Night bells and stillness', root: 196, scale: [0, 2, 4, 7, 9], tempo: 0.9, pluckP: 0.3, fluteP: 0.08, drumP: 0, bell: 0.6, drone: 0.05 },
+    { name: 'Great Bath Stillness', desc: 'Ambient · long breathy flute', root: 138.59, scale: [0, 3, 5, 7, 10], tempo: 1.1, pluckP: 0.28, fluteP: 0.42, drumP: 0, wave: 0.04, drone: 0.06 }
   ];
+  let reverbWet = null, nextShuffle = 0, nextMood = 0;
+  // which track suits the hour (used by the time-aware mode)
+  function moodFor(h) { return h >= 5 && h < 9 ? 0 : h >= 9 && h < 16 ? 3 : h >= 16 && h < 19 ? 4 : h >= 19 && h < 23 ? 6 : 1; }
 
   function now() { return ctx ? ctx.currentTime : 0; }
 
@@ -31,6 +39,13 @@ window.IVC = window.IVC || {};
     musicBus = ctx.createGain(); musicBus.gain.value = 0;
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0;
     musicBus.connect(master); sfxBus.connect(master);
+    // a hall for the music: generated decaying-noise impulse
+    const conv = ctx.createConvolver();
+    const il = Math.floor(ctx.sampleRate * 2.4), ib = ctx.createBuffer(2, il, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const dd = ib.getChannelData(ch); for (let i = 0; i < il; i++) dd[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / il, 2.6); }
+    conv.buffer = ib;
+    reverbWet = ctx.createGain(); reverbWet.gain.value = 0.3;
+    musicBus.connect(conv); conv.connect(reverbWet); reverbWet.connect(master);
 
     // noise buffer
     const len = ctx.sampleRate * 2;
@@ -49,6 +64,7 @@ window.IVC = window.IVC || {};
     sfxBus.gain.cancelScheduledValues(t);
     musicBus.gain.setTargetAtTime(s.music ? s.musicVol * 0.34 : 0, t, 0.25);
     sfxBus.gain.setTargetAtTime(s.sfx ? s.sfxVol * 0.5 : 0, t, 0.05);
+    if (reverbWet) reverbWet.gain.setTargetAtTime((s.musicReverb === undefined ? 0.35 : s.musicReverb) * 0.9, t, 0.2);
     if (s.track !== track) { track = s.track; rebuildDrone(); }
     if (s.music && !started) startMusic();
     if (!s.music) stopMusic();
@@ -107,22 +123,41 @@ window.IVC = window.IVC || {};
   function schedule() {
     if (!ctx || !started) return;
     const cfg = TRACKS[track] || TRACKS[0];
+    const S = IVC.Settings ? IVC.Settings.all() : {};
+    const tm = Math.max(0.5, Math.min(1.8, S.musicTempo || 1));
+    const nowT = ctx.currentTime;
+    if (S.autoMood && nowT > nextMood) {
+      nextMood = nowT + 20;
+      const hr = (IVC.World && IVC.World.city) ? IVC.World.hour : (new Date().getHours() + new Date().getMinutes() / 60);
+      const want = moodFor(hr);
+      if (want !== track) { track = want; if (IVC.Settings) IVC.Settings.set('track', want); rebuildDrone(); }
+    } else if (S.shuffle && !S.autoMood) {
+      if (!nextShuffle) nextShuffle = nowT + 100;
+      if (nowT > nextShuffle) {
+        nextShuffle = nowT + 90 + Math.random() * 70;
+        let n = Math.floor(Math.random() * TRACKS.length); if (n === track) n = (n + 1) % TRACKS.length;
+        track = n; if (IVC.Settings) IVC.Settings.set('track', n); rebuildDrone();
+      }
+    }
     while (nextTime < ctx.currentTime + 1.0) {
-      const beat = cfg.tempo * (0.5 + Math.random() * 0.7);
+      const beat = cfg.tempo * (0.5 + Math.random() * 0.7) / tm;
       const s = step++;
       // plucked melody
-      if (Math.random() < 0.72) {
+      if (Math.random() < (cfg.pluckP === undefined ? 0.72 : cfg.pluckP)) {
         const deg = cfg.scale[Math.floor(Math.random() * cfg.scale.length)];
         const oct = Math.random() < 0.28 ? 2 : 1;
         pluck(cfg.root * oct * Math.pow(2, deg / 12), nextTime + Math.random() * 0.06, 0.09 + Math.random() * 0.05);
       }
       // flute phrase
-      if (Math.random() < 0.20) {
+      if (Math.random() < (cfg.fluteP === undefined ? 0.20 : cfg.fluteP)) {
         const deg = cfg.scale[Math.floor(Math.random() * cfg.scale.length)];
         flute(cfg.root * 2 * Math.pow(2, deg / 12), nextTime + 0.08, 1.1 + Math.random());
       }
       // soft frame drum
-      if (s % 2 === 0 && Math.random() < 0.55) drum(nextTime + 0.02);
+      if (s % 2 === 0 && Math.random() < (cfg.drumP === undefined ? 0.55 : cfg.drumP)) drum(nextTime + 0.02);
+      if (cfg.drumP > 0.8 && s % 4 === 3) drum(nextTime + beat * 0.5);          // off-beat answer
+      if (cfg.bell && Math.random() < cfg.bell * 0.5) bellM(cfg.root * 4 * Math.pow(2, cfg.scale[Math.floor(Math.random() * cfg.scale.length)] / 12), nextTime + 0.03, 0.05);
+      if (cfg.rain) rainWash(nextTime, cfg.rain);
       // wave wash
       if (cfg.wave && Math.random() < 0.3) wash(nextTime, cfg.wave);
       nextTime += beat;
@@ -171,6 +206,23 @@ window.IVC = window.IVC || {};
     bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.8;
     ng.gain.setValueAtTime(0.05, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
     n.connect(bp).connect(ng).connect(musicBus); n.start(t); n.stop(t + 0.09);
+  }
+
+  function bellM(freq, t, vol) {
+    [1, 2.76, 5.4].forEach((m, i) => {
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq * m;
+      const g = ctx.createGain(); g.gain.value = 0;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol / (i + 1), t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6 - i * 0.6);
+      o.connect(g).connect(musicBus); o.start(t); o.stop(t + 2.7);
+    });
+  }
+  function rainWash(t, vol) {
+    const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
+    const g = ctx.createGain(); g.gain.value = 0;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.5, t + 0.4); g.gain.linearRampToValueAtTime(0, t + 1.6);
+    n.connect(hp).connect(g).connect(musicBus); n.start(t); n.stop(t + 1.7);
   }
 
   function wash(t, vol) {
@@ -277,6 +329,9 @@ window.IVC = window.IVC || {};
       if (IVC.Settings) IVC.Settings.set('track', i);
       rebuildDrone();
     },
+    next() { this.setTrack((track + 1) % TRACKS.length); },
+    prev() { this.setTrack((track + TRACKS.length - 1) % TRACKS.length); },
+    get trackIndex() { return track; },
     get trackName() { return (TRACKS[track] || TRACKS[0]).name; },
     get ready() { return !!ctx; }
   };
