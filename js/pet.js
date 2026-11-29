@@ -14,11 +14,12 @@ window.IVC = window.IVC || {};
     dir: 'right', moving: false, idle: 0,
     phase: 0, blink: 0, nextBlink: 3,
     hop: 0, say: 0, sayText: '', pounce: 0,
-    ready: false, kind: 'dog'
+    ready: false, kind: 'dog', lie: 0, cursorIdle: 0
   };
   let pointer = { x: 0, y: 0, seen: false };
   let dust = [], hearts = [], gems = [];
   let gaitAmp = 2;
+  let act = null, actCool = 4, wander = null;
   let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
 
@@ -36,6 +37,22 @@ window.IVC = window.IVC || {};
   function play(n) { if (IVC.Audio) IVC.Audio.play(n); }
   function ignoreTarget(el) { return !el || !el.closest || el.closest('button,a,input,select,textarea,label,#gameCanvas,#worldCanvas,.modal'); }
 
+  function startAct(force) {
+    const W_ = [['scratch', 3], ['yawn', 2], ['sniff', 3], ['shake', 2], ['hop', 2], ['look', 3], ['lie', pet.cursorIdle > 6 && pet.idle > 6 ? 3 : 0], ['bark', 1]];
+    let type = force;
+    if (!type) {
+      const tot = W_.reduce((a, q) => a + q[1], 0);
+      let r = Math.random() * tot;
+      for (const q of W_) { r -= q[1]; if (r <= 0) { type = q[0]; break; } }
+    }
+    const dur = { scratch: 1.8, yawn: 1.6, sniff: 2.2, shake: 1, hop: 1.6, look: 1.4, lie: 9 + Math.random() * 8, bark: 0.8 }[type] || 1.5;
+    act = { type: type, t: 0, dur: dur, nextHop: 0.05 };
+    if (type === 'yawn') play('whine');
+    if (type === 'shake') { for (let i = 0; i < 6; i++) dust.push({ x: pet.x + (Math.random() - 0.5) * 14, y: pet.y - 12, a: 0.6, vx: (Math.random() - 0.5) * 60, vy: -10 - Math.random() * 14, r: 1 }); }
+    if (type === 'bark') { say(speech(kind()), 1); play(isDog(kind()) ? 'yap' : 'purr'); pet.hop = 0.8; }
+    if (type === 'lie') say('Zzz…', 1.2);
+  }
+
   function throwStick(x, y, far) {
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
     if (far) {
@@ -51,12 +68,12 @@ window.IVC = window.IVC || {};
       x = pet.x + dx * m; y = pet.y + dy * m;
     }
     stick = { far: !!far, dur: far ? 1.25 : 0.8, arc: far ? 190 : 90, fx: pet.x, fy: pet.y - 20, tx: x, ty: y, t: 0, x: pet.x, y: pet.y - 20, rot: 0, landed: false };
-    task = { type: 'fetch', stage: 'fly', age: 0, far: !!far };
+    task = { type: 'fetch', stage: 'fly', age: 0, far: !!far }; act = null; wander = null;
     say(far ? 'Whoa, far!' : 'Stick?!', 0.9); play(far ? 'happy' : 'yip');
   }
   function startDig(x, y) {
     if (!enabled() || task || document.body.classList.contains('in-city')) return;
-    task = { type: 'dig', stage: 'go', x: x, y: y, age: 0, dug: 0 };
+    task = { type: 'dig', stage: 'go', x: x, y: y, age: 0, dug: 0 }; act = null; wander = null;
     say('Digging!', 1);
   }
   function taskTarget() {
@@ -99,7 +116,12 @@ window.IVC = window.IVC || {};
   }
 
   const COL = {
-    dog: { body: '#c98a52', light: '#e3b27b', dark: '#9a6335', belly: '#efd3a8', nose: '#2a1a10', collar: '#b5432c' },
+    dog: { body: '#c98a52', light: '#e3b27b', dark: '#9a6335', belly: '#efd3a8', nose: '#2a1a10', collar: '#b5432c', ear: 'floppy' },
+    beagle: { body: '#c18a52', light: '#d8a875', dark: '#6a3f22', belly: '#f4ecdc', nose: '#1f140c', collar: '#2f6f6a', ear: 'floppy', saddle: '#4a2f1c', snout: '#f4ecdc' },
+    husky: { body: '#8e98a3', light: '#b9c2cb', dark: '#5d6670', belly: '#f1f3f5', nose: '#1d1d22', collar: '#c0392b', ear: 'prick', cap: '#5d6670', snout: '#f1f3f5', eye: '#5ab6e8', curl: true },
+    dalmatian: { body: '#f3eee4', light: '#fffaf0', dark: '#cfc7b6', belly: '#ffffff', nose: '#1d1a18', collar: '#c0392b', ear: 'floppy', earc: '#2a2522', spots: '#2a2522' },
+    pug: { body: '#d9b98a', light: '#ecd2a8', dark: '#a98a5c', belly: '#efdcb8', nose: '#1f1510', collar: '#8a3b5a', ear: 'fold', earc: '#3a2a20', snout: '#3a2a20', curl: true, short: true },
+    pariah: { body: '#c08a58', light: '#dba978', dark: '#7a4f2c', belly: '#ecd0a2', nose: '#2a1a10', collar: '#d99a1e', ear: 'prick', curl: true },
     smilodon: { body: '#d8a24a', light: '#efc273', dark: '#a86a2a', belly: '#f2ddb0', nose: '#3a2416', collar: '#1d6d68' },
     cat: { body: '#8f8472', light: '#b3a894', dark: '#655c4e', belly: '#e6dcc6', nose: '#2a1a10', collar: '#8a3b5a' }
   };
@@ -134,13 +156,14 @@ window.IVC = window.IVC || {};
 
   function kind() {
     const k = IVC.Settings.get('companionKind');
-    return k === 'smilodon' || k === 'cat' ? k : 'dog';
+    return COL[k] ? k : 'dog';
   }
 
   function enabled() {
     return !!IVC.Settings.get('companion');
   }
 
+  function isDog(k) { return k !== 'cat' && k !== 'smilodon'; }
   function speech(k) {
     if (k === 'smilodon') return 'Mrrow!';
     if (k === 'cat') return 'Meow.';
@@ -149,7 +172,7 @@ window.IVC = window.IVC || {};
 
   function onMove(e) {
     pointer.x = e.clientX; pointer.y = e.clientY; pointer.seen = true;
-    pet.idle = 0;
+    pet.idle = 0; pet.cursorIdle = 0; wander = null; if (act && act.type === 'lie') { say('*yawn*', 1); } act = null;
     if (pressPos && Math.hypot(e.clientX - pressPos.x, e.clientY - pressPos.y) > 12) { clearTimeout(pressTimer); pressPos = null; }
     if (e.pointerType === 'touch') {
       // keep the pet above the finger so it never covers the tap target
@@ -172,7 +195,7 @@ window.IVC = window.IVC || {};
     pet.hop = 1;
     pet.say = 1.1;
     pet.sayText = speech(kind());
-    if (IVC.Audio) IVC.Audio.play(kind() === 'dog' ? 'bark' : kind() === 'cat' ? 'purr' : 'roar');
+    if (IVC.Audio) IVC.Audio.play(isDog(kind()) ? 'bark' : kind() === 'cat' ? 'purr' : 'roar');
     for (let i = 0; i < 4; i++) {
       hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 12 });
     }
@@ -181,14 +204,17 @@ window.IVC = window.IVC || {};
   function tick(dt) {
     if (!enabled()) return;
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const scale = coarse ? 1.75 : 2.2;
+    const scale = coarse ? 1.2 : 1.5;
     let targetX = pet.tx, targetY = pet.ty;
     const sprint = !!(task && task.type === 'fetch' && (task.stage === 'run' || task.stage === 'return'));
     if (task) { const o = taskTarget(); targetX = o.x; targetY = o.y; }
-    else {
+    else if (wander) {
+      targetX = wander.x; targetY = wander.y; resting = false;
+      if (Math.hypot(wander.x - pet.x, wander.y - pet.y) < 16) { wander = null; resting = true; pet.chasing = false; startAct('sniff'); }
+    } else {
       // sit while you are close; get up and follow once you walk away
       const d0 = Math.hypot(targetX - pet.x, targetY - pet.y), sp0 = Math.hypot(pet.vx, pet.vy);
-      if (resting && d0 > 95) { resting = false; say(kind() === 'dog' ? 'Wait for me!' : '', 1); play('yip'); }
+      if (resting && d0 > 95) { resting = false; say(isDog(kind()) ? 'Wait for me!' : '', 1); pet.hop = 0.7; play('yip'); }
       else if (!resting && d0 < 40 && sp0 < 40) resting = true;
       if (resting) { targetX = pet.x; targetY = pet.y; }
     }
@@ -202,10 +228,10 @@ window.IVC = window.IVC || {};
 
     // ── natural chase: walk → trot → run, with reaction time, momentum and a soft arrival ──
     const k0 = scale / 2.2;
-    if (!pet.chasing && dist > (task ? 18 : 44)) { pet.chasing = true; pet.react = sprint ? 0.03 : 0.16 + Math.random() * 0.1; }
+    if (!pet.chasing && dist > ((task || wander) ? 18 : 44)) { pet.chasing = true; pet.react = sprint ? 0.03 : 0.16 + Math.random() * 0.1; }
     if (pet.chasing && dist < 14) pet.chasing = false;
     pet.react = Math.max(0, (pet.react || 0) - dt);
-    const gait = sprint ? 880 : dist > 380 ? 620 : dist > 160 ? 360 : 170;      // walk / trot / run
+    const gait = (wander && !task) ? 105 : sprint ? 880 : dist > 380 ? 620 : dist > 160 ? 360 : 170;      // walk / trot / run
     let want = (pet.chasing && !pet.react) ? Math.min(gait * k0, Math.max(0, dist - 12) * 3.6) : 0;
     const ux = dist > 0.001 ? dx / dist : 0, uy = dist > 0.001 ? dy / dist : 0;
     const dvx = ux * want - pet.vx, dvy = uy * want - pet.vy;
@@ -288,6 +314,30 @@ window.IVC = window.IVC || {};
         if (task && task.dug > 1.8) finishDig();
       }
     }
+    // ── dog-NPC life: scratch, yawn, sniff, shake, hop, look around, nap, wander ──
+    pet.cursorIdle += dt;
+    pet.lie += (((act && act.type === 'lie') ? 1 : 0) - pet.lie) * Math.min(1, dt * 4);
+    if (!task && resting && !wander) {
+      if (act) {
+        act.t += dt;
+        if (act.type === 'hop' && act.t >= act.nextHop) { pet.hop = 1; act.nextHop += 0.5; if (Math.random() < 0.7) play('yip'); }
+        if (act.type === 'look' && !act.turned && act.t > act.dur * 0.5) { act.turned = true; pet.dir = pet.dir === 'left' ? 'right' : 'left'; }
+        if (act.type === 'sniff') { pet.x += (pet.dir === 'left' ? -1 : 1) * 9 * dt; if (Math.random() < dt * 3) play('sniff'); }
+        if (act.type === 'scratch' && Math.random() < dt * 9) play('tap');
+        if (act.t >= act.dur) { act = null; actCool = 2.5 + Math.random() * 4.5; }
+      } else {
+        actCool -= dt;
+        if (actCool <= 0 && pet.idle > 1.2) startAct();
+        else if (pet.cursorIdle > 5 && pet.idle > 2.5 && Math.random() < dt * 0.1) {
+          // wander a short way off, never far from you
+          for (let i = 0; i < 8; i++) {
+            const ang = Math.random() * Math.PI * 2, r = 55 + Math.random() * 30;
+            const wx = Math.min(W - 24, Math.max(24, pet.x + Math.cos(ang) * r)), wy = Math.min(H - 24, Math.max(40, pet.y + Math.sin(ang) * r * 0.6));
+            if (Math.hypot(wx - pet.tx, wy - pet.ty) < 90 && Math.hypot(wx - pet.x, wy - pet.y) > 46) { wander = { x: wx, y: wy }; break; }
+          }
+        }
+      }
+    } else if (act && (task || !resting)) act = null;
     if (!task && resting && pet.idle > 1) {
       nextPant -= dt; nextWhine -= dt;
       if (nextPant <= 0) { nextPant = 3.5 + Math.random() * 4; play('pant'); }
@@ -337,13 +387,21 @@ window.IVC = window.IVC || {};
   }
 
   function drawDog(c, moving, sit, wag) {
+    const earc = c.earc || c.dark;
     // tail
     g.strokeStyle = c.dark; g.lineWidth = 2.2; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-8, -9 + sit * 2); g.quadraticCurveTo(-14, -13 + wag, -12 - wag * 0.4, -17 + wag * 0.5); g.stroke();
+    g.beginPath(); g.moveTo(-8, -9 + sit * 2);
+    if (c.curl) { g.quadraticCurveTo(-13, -14 + wag * 0.4, -9, -18 + wag * 0.3); g.lineTo(-7.5, -16.5); }
+    else g.quadraticCurveTo(-14, -13 + wag, -12 - wag * 0.4, -17 + wag * 0.5);
+    g.stroke();
     // body
     px(-8, -10 + sit * 2, 15, 7, c.body);
     px(-8, -10 + sit * 2, 15, 2, c.light);
     px(-6, -5 + sit * 2, 11, 2, c.belly);
+    if (c.saddle) px(-6, -10 + sit * 2, 9, 3, c.saddle);
+    if (c.spots) {
+      [[-6, -9], [-2, -8], [2, -9.5], [5, -7.5], [-4, -6]].forEach(q => px(q[0], q[1] + sit * 2, 1.8, 1.8, c.spots));
+    }
     // legs
     if (moving) {
       const a = Math.sin(pet.phase * 1.7) * gaitAmp;
@@ -360,19 +418,23 @@ window.IVC = window.IVC || {};
     // head
     px(4, -16 + sit, 9, 8, c.body);
     px(4, -16 + sit, 9, 2, c.light);
-    // floppy ears
-    px(3, -16 + sit, 3, 6, c.dark);
-    px(10, -15 + sit, 2, 5, c.dark);
+    if (c.cap) px(4, -16 + sit, 9, 3, c.cap);
+    if (c.spots) { px(6, -15 + sit, 1.8, 1.8, c.spots); }
+    // ears
+    if (c.ear === 'prick') { px(4.5, -19.5 + sit, 2.6, 4, earc); px(10, -19.5 + sit, 2.6, 4, earc); }
+    else if (c.ear === 'fold') { px(3.5, -17 + sit, 3, 3, earc); px(11, -17 + sit, 2.4, 3, earc); }
+    else { px(3, -16 + sit, 3, 6, earc); px(10, -15 + sit, 2, 5, earc); }
     // muzzle + nose
-    px(10, -10 + sit, 4, 3, c.belly);
-    px(13, -10 + sit, 1.5, 1.5, c.nose);
+    if (c.short) { px(10.5, -10.5 + sit, 3, 2.8, c.snout || c.belly); px(12.8, -10.2 + sit, 1.5, 1.5, c.nose); }
+    else { px(10, -10 + sit, 4, 3, c.snout || c.belly); px(13, -10 + sit, 1.5, 1.5, c.nose); }
     // eye
-    if (pet.blink <= 0) px(9, -14 + sit, 1.6, 1.6, c.nose);
-    else px(9, -13 + sit, 1.6, 0.8, c.nose);
+    const eye = c.eye || c.nose;
+    if (pet.blink <= 0) px(9, -14 + sit, 1.6, 1.6, eye);
+    else px(9, -13 + sit, 1.6, 0.8, eye);
     // collar with a carnelian bead
     px(5, -8 + sit, 8, 1.4, c.collar);
     px(8, -7 + sit, 1.6, 1.6, '#f0c96a');
-    // tongue while running
+    // tongue while running or panting
     if ((moving && Math.sin(pet.phase * 2) > 0.2) || (sit > 0.6 && Math.sin(t * 9) > 0)) px(12, -7 + sit, 2, 2, '#d96a5a');
   }
 
@@ -463,10 +525,12 @@ window.IVC = window.IVC || {};
     const k = kind();
     const c = COL[k];
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const s = coarse ? 1.75 : 2.2;
+    const s = coarse ? 1.2 : 1.5;
     const night = document.documentElement.dataset.theme === 'night';
-    const hop = Math.sin(pet.hop * Math.PI) * 12;
-    const sit = pet.sit || 0;
+    const hop = Math.sin(pet.hop * Math.PI) * 7;
+    const lie = pet.lie || 0;
+    const sit = (pet.sit || 0) * (1 - lie);
+    const at = act ? act.type : '';
     const moving = pet.moving;
     const wag = tailWag(moving);
 
@@ -489,10 +553,21 @@ window.IVC = window.IVC || {};
     g.scale((pet.face === undefined ? 1 : pet.face) * s, s);
     if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
     if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
+    if (lie > 0.02) g.scale(1, 1 - 0.3 * lie);
+    if (at === 'sniff') { g.translate(-6, -4); g.rotate(0.3 + Math.sin(t * 14) * 0.04); g.translate(6, 4); }
+    if (at === 'shake') g.rotate(Math.sin(t * 46) * 0.17 * (1 - act.t / act.dur));
+    if (at === 'yawn') { g.translate(-6, -4); g.rotate(-0.12 * Math.sin(Math.min(1, act.t / 0.4) * Math.PI / 2)); g.translate(6, 4); }
     if (k === 'smilodon') drawSmilodon(c, moving, sit, wag);
     else if (k === 'cat') drawCat(c, moving, sit, wag);
     else drawDog(c, moving, sit, wag);
 
+    if (at === 'yawn' && Math.sin(Math.min(1, act.t / 0.5) * Math.PI) > 0.3) px(11.5, -8.5 + sit, 3.2, 2.4, '#b8453a');
+    if (at === 'scratch') {
+      const sw = Math.sin(t * 34);
+      px(1.5 + sw * 1.2, -7 + sit * 2, 2, 1.6, c.dark);
+      px(-0.5 + sw * 1.2, -5.5 + sit * 2, 2, 1.6, c.dark);
+      g.save(); g.rotate(sw * 0.06); px(5, -17 + sit, 0, 0, c.dark); g.restore();
+    }
     if (carrying) {
       g.save(); g.rotate(-0.12);
       px(9, -9.5, 11, 1.6, '#8a5a2b'); px(9, -9.5, 11, 0.6, '#b07a3f'); px(17, -11, 1.2, 2, '#8a5a2b');
@@ -546,7 +621,17 @@ window.IVC = window.IVC || {};
     });
     g.globalAlpha = 1;
 
-    drawSpeech(pet.x, pet.y - 26 - hop, pet.sayText);
+    if (lie > 0.6) {
+      g.font = '700 ' + Math.round(8 + s * 2) + 'px "Courier New", monospace';
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.6 + i / 3) % 1;
+        g.globalAlpha = (1 - ph) * lie;
+        g.fillText('z', pet.x + 10 * s * 0.6 + ph * 10, pet.y - 14 * s - ph * 16);
+      }
+      g.globalAlpha = 1;
+    }
+    drawSpeech(pet.x, pet.y - 20 * s - 6 - hop, pet.sayText);
   }
 
   function loop(now) {

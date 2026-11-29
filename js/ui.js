@@ -166,8 +166,13 @@ window.IVC = window.IVC || {};
     world.appendChild(setRow(t('set_speedrun'), t('set_speedrun_d'), switchEl('fastTravel')));
     world.appendChild(setRow(t('set_sync'), t('set_sync_d'), switchEl('syncUI')));
     world.appendChild(setRow(t('set_companion'), t('set_companion_d'), switchEl('companion')));
-    world.appendChild(setRow(t('set_companion_kind'), '', segEl('companionKind', [
-      { label: t('companion_dog'), value: 'dog' },
+    world.appendChild(setRow(t('set_companion_kind'), t('set_companion_kind_d'), selectEl('companionKind', [
+      { label: t('breed_dog'), value: 'dog' },
+      { label: t('breed_beagle'), value: 'beagle' },
+      { label: t('breed_husky'), value: 'husky' },
+      { label: t('breed_dalmatian'), value: 'dalmatian' },
+      { label: t('breed_pug'), value: 'pug' },
+      { label: t('breed_pariah'), value: 'pariah' },
       { label: t('companion_cat'), value: 'cat' },
       { label: t('companion_smilodon'), value: 'smilodon' }
     ])));

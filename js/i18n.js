@@ -201,6 +201,13 @@ window.IVC = window.IVC || {};
     set_companion_kind: { en: 'Companion', hi: 'साथी', hing: 'Companion' },
     companion_dog: { en: 'Dog · Sheru', hi: 'कुत्ता · शेरू', hing: 'Dog · Sheru' },
     companion_smilodon: { en: 'Sabre-tooth cub · Dantu', hi: 'सेबर-टूथ शावक · दंतु', hing: 'Sabre-tooth cub · Dantu' },
+    set_companion_kind_d: { en: 'Pick a breed — they sit, scratch, nap and wander on their own.', hi: 'नस्ल चुनें — वे खुद बैठते, खुजलाते, सोते और घूमते हैं।', hing: 'Breed chuno — woh khud baithte, khujlate, sote aur ghoomte hain.' },
+    breed_dog: { en: 'Golden pup · Sheru', hi: 'सुनहरा पिल्ला · शेरू', hing: 'Golden pup · Sheru' },
+    breed_beagle: { en: 'Beagle · Moti', hi: 'बीगल · मोती', hing: 'Beagle · Moti' },
+    breed_husky: { en: 'Husky · Barfi', hi: 'हस्की · बर्फी', hing: 'Husky · Barfi' },
+    breed_dalmatian: { en: 'Dalmatian · Chitti', hi: 'डालमेशियन · चित्ती', hing: 'Dalmatian · Chitti' },
+    breed_pug: { en: 'Pug · Bholu', hi: 'पग · भोलू', hing: 'Pug · Bholu' },
+    breed_pariah: { en: 'Indian pariah · Kalu', hi: 'देसी कुत्ता · कालू', hing: 'Desi pariah · Kalu' },
     companion_cat: { en: 'Cat · Billo', hi: 'बिल्ली · बिल्लो', hing: 'Cat · Billo' },
 
     /* museum */    nav_museum: { en: 'Museum', hi: 'संग्रहालय', hing: 'Museum' },
