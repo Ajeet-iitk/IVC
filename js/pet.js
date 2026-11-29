@@ -19,6 +19,7 @@ window.IVC = window.IVC || {};
   let pointer = { x: 0, y: 0, seen: false };
   let dust = [], hearts = [], gems = [];
   let gaitAmp = 2;
+  let holes = [], soil = [];
   let act = null, actCool = 4, wander = null;
   let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
@@ -38,12 +39,19 @@ window.IVC = window.IVC || {};
   function ignoreTarget(el) { return !el || !el.closest || el.closest('button,a,input,select,textarea,label,#gameCanvas,#worldCanvas,.modal'); }
 
   function startAct(force) {
-    const W_ = [['scratch', 3], ['yawn', 2], ['sniff', 3], ['shake', 2], ['hop', 2], ['look', 3], ['lie', pet.cursorIdle > 6 && pet.idle > 6 ? 3 : 0], ['bark', 1]];
+    const W_ = [['scratch', 3], ['yawn', 2], ['sniff', 3], ['shake', 2], ['hop', 2], ['look', 3], ['lie', pet.cursorIdle > 6 && pet.idle > 6 ? 3 : 0], ['bark', 1], ['dig', pet.cursorIdle > 3.5 ? 6 : 0]];
     let type = force;
     if (!type) {
       const tot = W_.reduce((a, q) => a + q[1], 0);
       let r = Math.random() * tot;
       for (const q of W_) { r -= q[1]; if (r <= 0) { type = q[0]; break; } }
+    }
+    if (type === 'dig') {                       // bored: trot a few steps away and dig a proper hole
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const dx = Math.min(W - 40, Math.max(40, pet.x + side * (60 + Math.random() * 50))), dy = Math.min(H - 30, Math.max(60, pet.y + (Math.random() - 0.3) * 22));
+      say('Digging!', 1.1);
+      startDig(dx, dy);
+      return;
     }
     const dur = { scratch: 1.8, yawn: 1.6, sniff: 2.2, shake: 1, hop: 1.6, look: 1.4, lie: 9 + Math.random() * 8, bark: 0.8 }[type] || 1.5;
     act = { type: type, t: 0, dur: dur, nextHop: 0.05 };
@@ -97,6 +105,7 @@ window.IVC = window.IVC || {};
     if (first && have.length === GEMS.length) setTimeout(() => toast('Whole Harappan treasure set found — best excavation dog in the Indus valley!'), 1400);
   }
   function finishDig() {
+    if (task && task.hole) { task.hole.done = true; task.hole.t = 0; task.hole.prog = 1; }
     const roll = Math.random();
     if (roll < 0.45) {
       awardGem(task.x, task.y);
@@ -317,8 +326,12 @@ window.IVC = window.IVC || {};
         task.dug += dt;
         pet.moving = false; pet.vx *= 0.5; pet.vy *= 0.5;
         pet.phase += dt * 14;
-        if (Math.random() < dt * 24) {
-          dust.push({ x: pet.x + (pet.dir === 'right' ? 12 : -12) + (Math.random() - 0.5) * 6, y: pet.y - 2, a: 0.9, vx: (pet.dir === 'right' ? -1 : 1) * (20 + Math.random() * 40), vy: -40 - Math.random() * 40, r: 1 + Math.random() * 2 });
+        if (!task.hole) { task.hole = { x: pet.x + (pet.dir === 'right' ? 13 : -13), y: pet.y, prog: 0, done: false, t: 0, side: pet.dir === 'right' ? 1 : -1 }; holes.push(task.hole); }
+        task.hole.prog = Math.min(1, task.dug / 1.6);
+        const fl = pet.dir === 'right' ? -1 : 1;                 // soil is flung backwards between the hind legs
+        if (Math.random() < dt * 46) {
+          const cols = ['#5a3c22', '#7a5532', '#9a7348', '#b48a58'];
+          soil.push({ x: task.hole.x, y: pet.y - 3, vx: fl * (50 + Math.random() * 90), vy: -110 - Math.random() * 90, s: 2 + Math.random() * 2.4, c: cols[Math.floor(Math.random() * 4)], a: 1 });
         }
         if (Math.random() < dt * 5) play(Math.random() < 0.35 ? 'sniff' : 'dig');
         if (task && task.dug > 1.8) finishDig();
@@ -358,6 +371,10 @@ window.IVC = window.IVC || {};
       sparks.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.a -= dt * 2.4; });
       sparks = sparks.filter(q => q.a > 0);
     }
+    soil.forEach(q => { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 520 * dt; q.a -= dt * 0.35; });
+    soil = soil.filter(q => q.a > 0 && q.y < H + 20);
+    holes.forEach(h => { if (h.done) h.t += dt; });
+    holes = holes.filter(h => !h.done || h.t < 9);
     gems.forEach(q => { q.t += dt; q.y += q.vy * dt; q.vy *= Math.exp(-2 * dt); q.a -= dt * 0.4; });
     gems = gems.filter(q => q.a > 0);
 
@@ -546,6 +563,7 @@ window.IVC = window.IVC || {};
     if (moving) g.rotate(Math.min(0.16, spd / 5200) + Math.sin(pet.phase * 1.7) * 0.025);
     if (sit > 0.05 && !moving) { g.translate(-6, -4); g.rotate(-0.42 * sit); g.translate(6, 4); }
     if (lie > 0.02) g.scale(1, 1 - 0.3 * lie);
+    if (digging) { g.translate(-6, -4); g.rotate(0.34 + Math.sin(t * 30) * 0.05); g.translate(6, 4); }
     if (at === 'sniff') { g.translate(-6, -4); g.rotate(0.3 + Math.sin(t * 14) * 0.04); g.translate(6, 4); }
     if (at === 'shake') g.rotate(Math.sin(t * 46) * 0.17 * (1 - ac.t / ac.dur));
     if (at === 'yawn') { g.translate(-6, -4); g.rotate(-0.12 * Math.sin(Math.min(1, ac.t / 0.4) * Math.PI / 2)); g.translate(6, 4); }
@@ -588,11 +606,29 @@ window.IVC = window.IVC || {};
     const night = document.documentElement.dataset.theme === 'night';
     const hop = Math.sin(pet.hop * Math.PI) * 7;
     const lie = pet.lie || 0;
-    const sit = (pet.sit || 0) * (1 - lie);
+    const digging = !!(task && task.type === 'dig' && task.stage === 'dig');
+    const sit = digging ? 0 : (pet.sit || 0) * (1 - lie);
     const at = act ? act.type : '';
     const moving = pet.moving;
     const wag = tailWag(moving);
 
+    // holes and soil mounds sit on the ground, beneath the pup
+    holes.forEach(h => {
+      const fade = h.done ? Math.max(0, Math.min(1, (9 - h.t) / 2.5)) : 1, pr = h.prog;
+      g.globalAlpha = fade;
+      const mx = h.x - h.side * (12 + 14 * pr), mr = 5 + 15 * pr;
+      g.fillStyle = 'rgba(30,16,8,.30)'; g.beginPath(); g.ellipse(mx + 2, h.y + 3, mr + 3, 4 + pr * 2, 0, 0, 7); g.fill();       // mound shadow
+      g.fillStyle = '#5a3c22'; g.beginPath(); g.ellipse(mx, h.y + 1, mr, 3 + 7 * pr, 0, Math.PI, 0); g.fill();                   // heaped soil
+      g.fillStyle = '#7a5532'; g.beginPath(); g.ellipse(mx - 1, h.y - 1, mr * 0.72, 2 + 5 * pr, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#a07a4c'; g.beginPath(); g.ellipse(mx - 3, h.y - 2, mr * 0.34, 1 + 2.4 * pr, 0, Math.PI, 0); g.fill();
+      for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? '#3f2a16' : '#b48a58'; g.fillRect(mx - mr * 0.7 + (k * 7.3) % (mr * 1.4), h.y - 2 - (k * 3) % (6 + 6 * pr), 1.6, 1.6); }
+      const hr = 7 + 11 * pr;
+      g.fillStyle = '#8a6a42'; g.beginPath(); g.ellipse(h.x, h.y + 1, hr + 3, 3.6 + 3 * pr, 0, 0, 7); g.fill();                  // lip of the hole
+      g.fillStyle = '#c4a070'; g.beginPath(); g.ellipse(h.x, h.y, hr + 2, 3 + 2.6 * pr, 0, Math.PI, 0); g.fill();
+      g.fillStyle = '#1e1208'; g.beginPath(); g.ellipse(h.x, h.y + 1.4, hr, 2.8 + 2.6 * pr, 0, 0, 7); g.fill();                  // dark pit
+      g.fillStyle = '#3a2614'; g.beginPath(); g.ellipse(h.x, h.y + 0.6, hr * 0.7, 1.6 + 1.6 * pr, 0, 0, 7); g.fill();
+      g.globalAlpha = 1;
+    });
     g.save();
     const spd = pet.speed || 0;
     gaitAmp = 1.4 + Math.min(2.6, spd / 260);
@@ -626,6 +662,10 @@ window.IVC = window.IVC || {};
       px(1.5 + sw * 1.2, -7 + sit * 2, 2, 1.6, c.dark);
       px(-0.5 + sw * 1.2, -5.5 + sit * 2, 2, 1.6, c.dark);
       g.save(); g.rotate(sw * 0.06); px(5, -17 + sit, 0, 0, c.dark); g.restore();
+    }
+    if (digging) {                                   // front paws scrabbling at the ground
+      const sw = Math.sin(t * 34);
+      px(8.5 + sw * 1.6, -3.4, 2.6, 2.4, c.dark); px(11 - sw * 1.6, -3.4, 2.6, 2.4, c.dark);
     }
     if (carrying) {
       g.save(); g.rotate(-0.12);
@@ -661,6 +701,9 @@ window.IVC = window.IVC || {};
       g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(q.x - 1, q.y - 5, 2, 4);
       const tw = 2 + Math.sin(q.t * 16) * 2; g.fillStyle = '#fff'; g.fillRect(q.x + 8, q.y - 8, tw, tw);
     });
+    g.globalAlpha = 1;
+    // flung soil
+    soil.forEach(q => { g.globalAlpha = Math.max(0, Math.min(1, q.a * 1.6)); g.fillStyle = q.c; g.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); });
     g.globalAlpha = 1;
     // dust
     dust.forEach(p => {
@@ -700,7 +743,7 @@ window.IVC = window.IVC || {};
     if (document.hidden) { raf = requestAnimationFrame(loop); return; }
     tick(dt);
     // a resting pup needs far fewer repaints
-    const calm = !task && !pet.moving && !dust.length && !hearts.length && !gems.length && !sparks.length && !pet.say && !(act && act.type !== 'lie');
+    const calm = !task && !pet.moving && !holes.length && !soil.length && !dust.length && !hearts.length && !gems.length && !sparks.length && !pet.say && !(act && act.type !== 'lie');
     if (!calm || now - (loop.lastPaint || 0) > 70) { loop.lastPaint = now; paint(); }
     raf = requestAnimationFrame(loop);
   }
@@ -756,5 +799,5 @@ window.IVC = window.IVC || {};
   }
 
   IVC.PetArt = { draw: drawSprite, COL: COL };
-  IVC.Pet = { init, refresh, get element() { return cv; } };
+  IVC.Pet = { dbg: () => ({ x: Math.round(pet.x), y: Math.round(pet.y), task: task ? task.type + ':' + task.stage : null, holes: holes.length, soil: soil.length, en: enabled(), act: act ? act.type : null }), init, refresh, get element() { return cv; } };
 })(window.IVC);
