@@ -17,7 +17,69 @@ window.IVC = window.IVC || {};
     ready: false, kind: 'dog'
   };
   let pointer = { x: 0, y: 0, seen: false };
-  let dust = [], hearts = [];
+  let dust = [], hearts = [], gems = [];
+  let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
+
+  const GEMS = [
+    { n: 'carnelian bead', c: '#d9602f', w: 30 },
+    { n: 'lapis lazuli from Afghanistan', c: '#2f55c9', w: 22 },
+    { n: 'banded agate', c: '#c9a0e0', w: 20 },
+    { n: 'gold pin', c: '#f0c96a', w: 16 },
+    { n: 'steatite seal with a unicorn', c: '#e8dcc0', w: 8 }
+  ];
+  function gemStore() { try { return JSON.parse(localStorage.getItem('ivc.pet.gems') || '[]'); } catch (e) { return []; } }
+  function gemSave(a) { try { localStorage.setItem('ivc.pet.gems', JSON.stringify(a)); } catch (e) {} }
+  function say(txt, t) { pet.say = t || 1.4; pet.sayText = txt; }
+  function toast(msg) { if (IVC.UI && IVC.UI.toast) IVC.UI.toast(msg, 'score'); }
+  function play(n) { if (IVC.Audio) IVC.Audio.play(n); }
+  function ignoreTarget(el) { return !el || !el.closest || el.closest('button,a,input,select,textarea,label,#gameCanvas,#worldCanvas,.modal'); }
+
+  function throwStick(x, y) {
+    if (!enabled() || task || document.body.classList.contains('in-city')) return;
+    stick = { fx: pet.x, fy: pet.y - 20, tx: x, ty: y, t: 0, x: pet.x, y: pet.y - 20, rot: 0, landed: false };
+    task = { type: 'fetch', stage: 'fly', age: 0 };
+    say('Stick?!', 0.9); play('tap');
+  }
+  function startDig(x, y) {
+    if (!enabled() || task || document.body.classList.contains('in-city')) return;
+    task = { type: 'dig', stage: 'go', x: x, y: y, age: 0, dug: 0 };
+    say('Digging!', 1);
+  }
+  function taskTarget() {
+    if (task.type === 'fetch') {
+      if (task.stage === 'return') return { x: pointer.x || pet.tx, y: (pointer.y || pet.ty) + 20 };
+      return { x: stick.tx, y: stick.ty };
+    }
+    return { x: task.x, y: task.y };
+  }
+  function finishDig() {
+    const roll = Math.random();
+    const have = gemStore();
+    if (roll < 0.45) {
+      const tot = GEMS.reduce((a, q) => a + q.w, 0);
+      let r = Math.random() * tot, gem = GEMS[0];
+      for (const q of GEMS) { r -= q.w; if (r <= 0) { gem = q; break; } }
+      const first = have.indexOf(gem.n) < 0;
+      if (first) { have.push(gem.n); gemSave(have); }
+      gems.push({ x: task.x, y: task.y - 6, vy: -26, a: 1, c: gem.c, t: 0 });
+      play('coin'); say('Found one!', 1.6);
+      for (let i = 0; i < 4; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 20, y: pet.y - 30, a: 1, vy: -18, vx: (Math.random() - 0.5) * 14 });
+      toast('Your pup dug up a ' + gem.n + (first ? ' · new!' : '') + ' (' + have.length + '/' + GEMS.length + ')');
+      if (first && have.length === GEMS.length) setTimeout(() => toast('Whole Harappan treasure set found — best excavation dog in the Indus valley!'), 1400);
+    } else if (roll < 0.6) {
+      say('Just a shard', 1.4); toast('Only a pottery shard — keep digging');
+    } else {
+      say('Nothing…', 1.2);
+    }
+    task = null;
+  }
+
+  function hintOnce() {
+    if (hinted || !enabled()) return;
+    hinted = true;
+    try { if (localStorage.getItem('ivc.pet.hint')) return; localStorage.setItem('ivc.pet.hint', '1'); } catch (e) {}
+    setTimeout(() => toast('Tip: double-click to throw a stick (F) · press and hold to make your pup dig for treasure (G)'), 5000);
+  }
 
   const COL = {
     dog: { body: '#c98a52', light: '#e3b27b', dark: '#9a6335', belly: '#efd3a8', nose: '#2a1a10', collar: '#b5432c' },
@@ -71,6 +133,7 @@ window.IVC = window.IVC || {};
   function onMove(e) {
     pointer.x = e.clientX; pointer.y = e.clientY; pointer.seen = true;
     pet.idle = 0;
+    if (pressPos && Math.hypot(e.clientX - pressPos.x, e.clientY - pressPos.y) > 12) { clearTimeout(pressTimer); pressPos = null; }
     if (e.pointerType === 'touch') {
       // keep the pet above the finger so it never covers the tap target
       pet.tx = e.clientX;
@@ -84,6 +147,11 @@ window.IVC = window.IVC || {};
   function onDown(e) {
     if (!enabled()) return;
     onMove(e);
+    clearTimeout(pressTimer);
+    if (!ignoreTarget(e.target) && !task) {
+      pressPos = { x: e.clientX, y: e.clientY };
+      pressTimer = setTimeout(() => { if (pressPos) { startDig(pressPos.x, pressPos.y); pressPos = null; } }, 650);
+    }
     pet.hop = 1;
     pet.say = 1.1;
     pet.sayText = speech(kind());
@@ -96,8 +164,9 @@ window.IVC = window.IVC || {};
   function tick(dt) {
     if (!enabled()) return;
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const scale = coarse ? 2.35 : 3.05;
-    const targetX = pet.tx, targetY = pet.ty;
+    const scale = coarse ? 1.75 : 2.2;
+    let targetX = pet.tx, targetY = pet.ty;
+    if (task) { const o = taskTarget(); targetX = o.x; targetY = o.y; }
     const dx = targetX - pet.x, dy = targetY - pet.y;
     const dist = Math.hypot(dx, dy);
 
@@ -132,6 +201,42 @@ window.IVC = window.IVC || {};
       pet.idle += dt;
       pet.phase += dt * 1.5;
     }
+
+    if (task) {
+      task.age += dt;
+      if (task.age > 14) { task = null; stick = null; carrying = false; }
+    }
+    if (task && task.type === 'fetch') {
+      if (task.stage === 'fly') {
+        stick.t = Math.min(1, stick.t + dt / 0.8);
+        stick.x = stick.fx + (stick.tx - stick.fx) * stick.t;
+        stick.y = stick.fy + (stick.ty - stick.fy) * stick.t - Math.sin(stick.t * Math.PI) * 90;
+        stick.rot += dt * 14;
+        if (stick.t >= 1) { stick.landed = true; task.stage = 'run'; }
+      } else if (task.stage === 'run') {
+        if (dist < 22) { task.stage = 'return'; carrying = true; stick = null; say('Got it!', 1); play('bark'); }
+      } else if (task.stage === 'return') {
+        if (dist < 46) {
+          carrying = false; task = null; pet.hop = 1;
+          say('Good boy!', 1.6); play('purr');
+          for (let i = 0; i < 6; i++) hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 14 });
+        }
+      }
+    } else if (task && task.type === 'dig') {
+      if (task.stage === 'go' && dist < 16) { task.stage = 'dig'; task.dug = 0; }
+      if (task.stage === 'dig') {
+        task.dug += dt;
+        pet.moving = false; pet.vx *= 0.5; pet.vy *= 0.5;
+        pet.phase += dt * 14;
+        if (Math.random() < dt * 24) {
+          dust.push({ x: pet.x + (pet.dir === 'right' ? 12 : -12) + (Math.random() - 0.5) * 6, y: pet.y - 2, a: 0.9, vx: (pet.dir === 'right' ? -1 : 1) * (20 + Math.random() * 40), vy: -40 - Math.random() * 40, r: 1 + Math.random() * 2 });
+        }
+        if (Math.random() < dt * 5) play('dig');
+        if (task && task.dug > 1.8) finishDig();
+      }
+    }
+    gems.forEach(q => { q.t += dt; q.y += q.vy * dt; q.vy *= Math.exp(-2 * dt); q.a -= dt * 0.4; });
+    gems = gems.filter(q => q.a > 0);
 
     pet.idle = Math.max(0, pet.idle);
     pet.hop = Math.max(0, pet.hop - dt * 3.4);
@@ -295,7 +400,7 @@ window.IVC = window.IVC || {};
     const k = kind();
     const c = COL[k];
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    const s = coarse ? 2.35 : 3.05;
+    const s = coarse ? 1.75 : 2.2;
     const night = document.documentElement.dataset.theme === 'night';
     const hop = Math.sin(pet.hop * Math.PI) * 12;
     const sit = pet.sit || 0;
@@ -319,6 +424,11 @@ window.IVC = window.IVC || {};
     else if (k === 'cat') drawCat(c, moving, sit, wag);
     else drawDog(c, moving, sit, wag);
 
+    if (carrying) {
+      g.save(); g.rotate(-0.12);
+      px(9, -9.5, 11, 1.6, '#8a5a2b'); px(9, -9.5, 11, 0.6, '#b07a3f'); px(17, -11, 1.2, 2, '#8a5a2b');
+      g.restore();
+    }
     // collar bead glints at night
     if (night) {
       g.globalAlpha = 0.7 + Math.sin(t * 4) * 0.25;
@@ -328,6 +438,23 @@ window.IVC = window.IVC || {};
     }
     g.restore();
 
+    // flying / resting stick
+    if (stick) {
+      g.save(); g.translate(stick.x, stick.y); g.rotate(stick.landed ? 0.5 : stick.rot);
+      g.fillStyle = '#8a5a2b'; g.fillRect(-9, -1.5, 18, 3);
+      g.fillStyle = '#b07a3f'; g.fillRect(-9, -1.5, 18, 1);
+      g.fillStyle = '#8a5a2b'; g.fillRect(2, -5, 2, 4);
+      g.restore();
+    }
+    // freshly dug treasure
+    gems.forEach(q => {
+      g.globalAlpha = Math.max(0, Math.min(1, q.a * 1.5));
+      g.fillStyle = q.c; g.beginPath();
+      g.moveTo(q.x, q.y - 8); g.lineTo(q.x + 6, q.y); g.lineTo(q.x, q.y + 8); g.lineTo(q.x - 6, q.y); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(q.x - 1, q.y - 5, 2, 4);
+      const tw = 2 + Math.sin(q.t * 16) * 2; g.fillStyle = '#fff'; g.fillRect(q.x + 8, q.y - 8, tw, tw);
+    });
+    g.globalAlpha = 1;
     // dust
     dust.forEach(p => {
       g.globalAlpha = Math.max(0, p.a);
@@ -379,6 +506,20 @@ window.IVC = window.IVC || {};
     makeCanvas();
     document.addEventListener('pointermove', onMove, { passive: true });
     document.addEventListener('pointerdown', onDown, { passive: true });
+    const cancelPress = () => { clearTimeout(pressTimer); pressPos = null; };
+    document.addEventListener('pointerup', cancelPress, { passive: true });
+    document.addEventListener('pointercancel', cancelPress, { passive: true });
+    document.addEventListener('dblclick', e => { if (!ignoreTarget(e.target)) throwStick(e.clientX, e.clientY); });
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+      if (!pointer.seen) return;
+      const k = e.key.toLowerCase();
+      if (k === 'f') throwStick(Math.min(W - 20, Math.max(20, pointer.x + 150 * (Math.random() < 0.5 ? -1 : 1))), Math.max(40, pointer.y - 60 + Math.random() * 120));
+      else if (k === 'g') startDig(pointer.x, pointer.y + 14);
+    });
+    hintOnce();
     document.addEventListener('touchstart', e => { if (e.touches[0]) onMove({ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY, pointerType: 'touch' }); }, { passive: true });
     if (IVC.Settings && IVC.Settings.onChange) IVC.Settings.onChange(() => refresh());
     refresh();
