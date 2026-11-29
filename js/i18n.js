@@ -43,11 +43,7 @@ window.IVC = window.IVC || {};
     },
     explore_eyebrow: { en: 'EXPLORE EVERYTHING', hi: 'सब कुछ देखिए', hing: 'SAB KUCH EXPLORE KARO' },
     explore_title: { en: 'The whole site, at a glance.', hi: 'पूरी साइट, एक नज़र में।', hing: 'Poora site, ek nazar mein.' },
-    explore_sub: {
-      en: 'A field guide, five games, a subcontinent map and a codex of things most people never notice.',
-      hi: 'एक फील्ड गाइड, पाँच खेल, उपमहाद्वीप का नक्शा और वो चीज़ें जिन पर ज़्यादातर लोग ध्यान नहीं देते।',
-      hing: 'Ek field guide, 5 games, subcontinent map aur woh cheezein jo most log notice hi nahi karte.'
-    },
+    explore_sub: { en: 'Nine ways in: 3D cities with a rotating camera, six games, a map, a museum, a codex, a living decline diorama, a day-night slider and a pup that follows you.', hi: 'नौ रास्ते: घूमने वाले कैमरे के साथ 3D शहर, छह खेल, नक्शा, संग्रहालय, कोडेक्स, पतन का जीवंत दृश्य, दिन-रात स्लाइडर और आपके साथ चलने वाला पिल्ला।', hing: 'Nau raaste: rotating camera wale 3D cities, 6 games, map, museum, codex, living decline diorama, day-night slider aur aapke saath chalne wala pup.' },
     fact_label: { en: 'FROM THE FIELD NOTES', hi: 'फील्ड नोट्स से', hing: 'FIELD NOTES SE' },
     another_fact: { en: 'Another fact', hi: 'एक और तथ्य', hing: 'Ek aur fact' },
     footer_note: {

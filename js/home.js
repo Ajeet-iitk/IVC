@@ -606,17 +606,19 @@ window.IVC = window.IVC || {};
       seal: '<rect x="7" y="7" width="34" height="34" rx="3"/><path d="M13 31c2-9 9-11 15-11l4-7 1 7c3 1 5 4 5 9M15 31v6M21 31v6M30 31v6M35 31v6"/><path d="M12 13h8M24 13h4"/>',
       sun: '<circle cx="19" cy="25" r="7"/><path d="M19 11v4M19 35v4M5 25h4M29 25h4M9 15l3 3M29 15l-3 3M9 35l3-3"/><path d="M40 18a9 9 0 11-9 13 7 7 0 009-13z"/>',
       river: '<path d="M4 15c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 25c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 35c5-5 8 5 14 0s9 5 14 0 8 5 12 0"/>',
+      paw: '<ellipse cx="24" cy="31" rx="9" ry="7"/><circle cx="11" cy="22" r="3.6"/><circle cx="19" cy="14" r="3.6"/><circle cx="29" cy="14" r="3.6"/><circle cx="37" cy="22" r="3.6"/>',
       flute: '<path d="M7 37L36 8l4 4L11 41z"/><circle cx="17" cy="31" r="1.6"/><circle cx="24" cy="24" r="1.6"/><circle cx="31" cy="17" r="1.6"/>'
     };
     const items = [
-      { svg: 'city', ac: '#b5623f', t: 'Walk five cities', d: 'Citadels, granaries, baths, docks and reservoirs — tile by tile, now in 3D with a camera you can rotate.', tag: 'WASD · 3 CAMERAS', href: '#/cities' },
-      { svg: 'map', ac: '#3f8f9c', t: 'The subcontinent', d: 'Twenty-nine sites from Shortugai to Daimabad on a pan-and-zoom map with site files.', tag: 'MAP · 29 SITES', href: '#/map' },
+      { svg: 'city', ac: '#b5623f', t: 'Walk five cities', d: 'Citadels, granaries, baths and docks rebuilt in 3D. Switch between tilted, isometric and top-down cameras, and rotate them.', tag: '3D · 3 CAMERAS', href: '#/cities' },
+      { svg: 'die', ac: '#d8a94a', t: 'Six games', d: 'Seal memory, drain logic, binary weights, a Lothal cargo run, and a buried-city dig with shovels, radar and a JCB.', tag: 'PLAY · 6 GAMES', href: '#/games' },
+      { svg: 'map', ac: '#3f8f9c', t: 'The subcontinent', d: 'Twenty-nine sites from Shortugai to Daimabad on a pan-and-zoom map, each with a site file.', tag: 'MAP · 29 SITES', href: '#/map' },
       { svg: 'jar', ac: '#9a4f33', t: 'The museum', d: 'A navigable, labelled gallery of seals, bronzes, beads and the objects that outlived the cities.', tag: 'GALLERY · LABELLED', href: '#/museum' },
-      { svg: 'die', ac: '#d8a94a', t: 'Six games', d: 'Seal memory, drain rotation, binary weights, a Lothal cargo run and a buried-city excavation.', tag: 'PLAY · MOBILE READY', href: '#/games' },
-      { svg: 'seal', ac: '#5f4a8a', t: 'The codex', d: 'Everything you inspect is recorded — artefacts, monuments and 35 hidden details.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
-      { svg: 'sun', ac: '#c9843a', t: 'Day and night', d: 'A slow sun, warm dusk and lantern-lit nights with fireflies. Freeze or speed it up.', tag: 'TIME · SMOOTH', href: '#/settings' },
-      { svg: 'river', ac: '#2f7580', t: 'How cities end', d: 'An interactive valley: drag the river away, dim the monsoon, cut the trade — and watch a city empty.', tag: 'LIVING DIORAMA', href: '#/decline' },
-      { svg: 'flute', ac: '#8a9a5b', t: 'Procedural sound', d: 'Tanpura, flute and tabla synthesised live. No audio files, three soundtracks.', tag: 'AUDIO · LIVE', href: '#/settings' }
+      { svg: 'seal', ac: '#5f4a8a', t: 'The codex', d: 'Everything you inspect is recorded: artefacts, monuments and 35 hidden details to hunt for.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
+      { svg: 'sun', ac: '#c9843a', t: 'Day, dusk and night', d: 'Slide the sun through a full day in any city, or let it run itself. Nights come with lanterns and fireflies.', tag: 'TIME SLIDER · AUTO', href: '#/cities' },
+      { svg: 'river', ac: '#2f7580', t: 'How cities end', d: 'A living valley: drag the river away, dim the monsoon, cut the trade, and watch a city empty.', tag: 'LIVING DIORAMA', href: '#/decline' },
+      { svg: 'paw', ac: '#a0522d', t: 'A pup of your own', d: 'Six dog breeds, a cat or a sabre-tooth cub follow you: they sit, scratch, nap, fetch sticks and dig up gems.', tag: 'COMPANION · 8 CHOICES', href: '#/settings' },
+      { svg: 'flute', ac: '#8a9a5b', t: 'Procedural sound', d: 'Tanpura, flute and tabla synthesised live, plus dog barks and digging. No audio files at all.', tag: 'AUDIO · LIVE', href: '#/settings' }
     ];
     wrap.innerHTML = items.map((it, i) => `
       <a class="ivc-card" href="${it.href}" style="--ac:${it.ac}">
@@ -627,6 +629,13 @@ window.IVC = window.IVC || {};
         <span class="ivc-tag">${it.tag}</span>
         <span class="ivc-bricks" aria-hidden="true"></span>
       </a>`).join('');
+    wrap.querySelectorAll('.ivc-seal svg *').forEach(e => e.setAttribute('pathLength', '1'));
+    const cards = Array.from(wrap.querySelectorAll('.ivc-card'));
+    cards.forEach((c, i) => { c.style.setProperty('--d', (i % 3) * 90 + 'ms'); c.style.animationDelay = (i * 0.37) + 's'; });
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.15 });
+      cards.forEach(c => io.observe(c));
+    } else cards.forEach(c => c.classList.add('in'));
   }
 
   function buildTicker() {

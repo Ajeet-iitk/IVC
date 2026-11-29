@@ -1472,3 +1472,20 @@ body.reduce-motion .btn-primary::after{animation:none}
 .icon-btn:active,.hud-btn:active{transform:translateY(1px) scale(.95)}
 .nav-tools .icon-btn{background:color-mix(in srgb,var(--clay) 22%,var(--panel))}
 @media (max-width:640px){.btn{padding:12px 18px}}
+
+/* ═══ AT A GLANCE — animated reveal, bobbing seals, strokes that draw themselves ═══ */
+.ivc-card{opacity:0;transform:translateY(22px) rotate(1deg);transition:opacity .6s ease var(--d,0ms),transform .6s cubic-bezier(.2,.8,.3,1) var(--d,0ms),background-color .3s}
+.ivc-card.in{opacity:1;transform:none}
+.ivc-card.in:hover{transform:translateY(-6px) rotate(-.5deg);transition-delay:0ms}
+body.reduce-motion .ivc-card{opacity:1;transform:none;transition:none}
+.ivc-card.in .ivc-seal{animation:sealBob 6s ease-in-out infinite;animation-delay:inherit}
+@keyframes sealBob{0%,100%{transform:rotate(0) translateY(0)}35%{transform:rotate(-2.2deg) translateY(-2px)}70%{transform:rotate(1.8deg) translateY(0)}}
+.ivc-card.in:hover .ivc-seal{animation:none}
+.ivc-card:hover .ivc-seal svg *{stroke-dasharray:1;animation:strokeDraw .9s ease both}
+@keyframes strokeDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.ivc-tally i{animation:tallyPulse 3s ease-in-out infinite}
+.ivc-tally i:nth-child(2){animation-delay:.2s}.ivc-tally i:nth-child(3){animation-delay:.4s}.ivc-tally i:nth-child(4){animation-delay:.6s}.ivc-tally i:nth-child(5){animation-delay:.8s}
+@keyframes tallyPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.ivc-card:hover .ivc-tag{background:var(--ac);color:#fff6e2;border-style:solid}
+.ivc-card .ivc-bricks{transition:transform .5s,opacity .3s}
+.ivc-card:hover .ivc-bricks{opacity:.28;transform:rotate(-8deg) translate(-8px,-6px)}
