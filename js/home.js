@@ -684,18 +684,24 @@ window.IVC = window.IVC || {};
       sun: '<circle cx="19" cy="25" r="7"/><path d="M19 11v4M19 35v4M5 25h4M29 25h4M9 15l3 3M29 15l-3 3M9 35l3-3"/><path d="M40 18a9 9 0 11-9 13 7 7 0 009-13z"/>',
       river: '<path d="M4 15c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 25c5-5 8 5 14 0s9 5 14 0 8 5 12 0M4 35c5-5 8 5 14 0s9 5 14 0 8 5 12 0"/>',
       paw: '<ellipse cx="24" cy="31" rx="9" ry="7"/><circle cx="11" cy="22" r="3.6"/><circle cx="19" cy="14" r="3.6"/><circle cx="29" cy="14" r="3.6"/><circle cx="37" cy="22" r="3.6"/>',
+      stamp: '<path d="M18 22v-7a6 6 0 0 1 12 0v7"/><rect x="10" y="22" width="28" height="8" rx="2"/><path d="M13 30v7h22v-7"/><path d="M16 41h16"/>',
+      torch: '<path d="M24 5c5 6 8 9 7 14a7 7 0 0 1-14 0c0-3 2-5 4-8 1 2 2 3 3 3 0-3-1-6 0-9z"/><path d="M20 28h8l-1 4h-6zM22 32l-1 12M26 32l1 12"/>',
+      phone: '<rect x="13" y="5" width="22" height="38" rx="4"/><path d="M21 9h6"/><circle cx="24" cy="37" r="2"/><path d="M18 18h12M18 24h12M18 30h8"/>',
       flute: '<path d="M7 37L36 8l4 4L11 41z"/><circle cx="17" cy="31" r="1.6"/><circle cx="24" cy="24" r="1.6"/><circle cx="31" cy="17" r="1.6"/>'
     };
     const items = [
-      { svg: 'city', ac: '#b5623f', t: 'Walk five cities', d: 'Citadels, granaries, baths and docks rebuilt in 3D. Switch between tilted, isometric and top-down cameras, and rotate them.', tag: '3D · 3 CAMERAS', href: '#/cities' },
-      { svg: 'die', ac: '#d8a94a', t: 'Six games', d: 'Seal memory, drain logic, binary weights, a Lothal cargo run, and a buried-city dig with shovels, radar and a JCB.', tag: 'PLAY · 6 GAMES', href: '#/games' },
-      { svg: 'map', ac: '#3f8f9c', t: 'The subcontinent', d: 'Twenty-nine sites from Shortugai to Daimabad on a pan-and-zoom map, each with a site file.', tag: 'MAP · 29 SITES', href: '#/map' },
-      { svg: 'jar', ac: '#9a4f33', t: 'The museum', d: 'A navigable, labelled gallery of seals, bronzes, beads and the objects that outlived the cities.', tag: 'GALLERY · LABELLED', href: '#/museum' },
-      { svg: 'seal', ac: '#5f4a8a', t: 'The codex', d: 'Everything you inspect is recorded: artefacts, monuments and 35 hidden details to hunt for.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
-      { svg: 'sun', ac: '#c9843a', t: 'Day, dusk and night', d: 'Slide the sun through a full day in any city, or let it run itself. Nights come with lanterns and fireflies.', tag: 'TIME SLIDER · AUTO', href: '#/cities' },
-      { svg: 'river', ac: '#2f7580', t: 'How cities end', d: 'A living valley: drag the river away, dim the monsoon, cut the trade, and watch a city empty.', tag: 'LIVING DIORAMA', href: '#/decline' },
-      { svg: 'paw', ac: '#a0522d', t: 'A pup of your own', d: 'Six dog breeds, a cat or a sabre-tooth cub follow you: they sit, scratch, nap, fetch sticks and dig up gems.', tag: 'COMPANION · 8 CHOICES', href: '#/settings' },
-      { svg: 'flute', ac: '#8a9a5b', t: 'Procedural sound', d: 'Tanpura, flute and tabla synthesised live, plus dog barks and digging. No audio files at all.', tag: 'AUDIO · LIVE', href: '#/settings' }
+      { svg: 'city', ac: '#b5623f', t: 'Walk five cities', d: 'Citadels, granaries, baths and docks rebuilt in 3D. Tilt, rotate or go isometric, and explore at night with a flaming torch in your hand.', tag: '3D · 3 CAMERAS', href: '#/cities' },
+      { svg: 'die', ac: '#d8a94a', t: 'Six games', d: 'Seal memory, drain logic, binary weights, a Lothal cargo run, a buried-city dig and Pot Smash. Easy, Normal or Hard, with pause and fullscreen.', tag: '6 GAMES · 3 LEVELS', href: '#/games' },
+      { svg: 'map', ac: '#3f8f9c', t: 'The living map', d: 'Twenty-nine sites on a relief map with flowing rivers, trade ships, caravans, monsoon clouds and pennants on the great cities.', tag: 'MAP · 29 SITES', href: '#/map' },
+      { svg: 'jar', ac: '#9a4f33', t: 'The museum', d: 'A navigable, labelled gallery of seals, bronzes, beads and the objects that outlived the cities, with a guided tour.', tag: 'GALLERY · 16 OBJECTS', href: '#/museum' },
+      { svg: 'seal', ac: '#5f4a8a', t: 'The codex', d: 'Everything you inspect is recorded: artefacts, 35 hidden details, milestone badges and a cabinet of pressed seals.', tag: 'COLLECT · 35 EGGS', href: '#/codex' },
+      { svg: 'sun', ac: '#c9843a', t: 'Day, dusk and night', d: 'Slide the sun through a day in any city or let it run itself. Switching plays a sunset or sunrise sweep.', tag: 'TIME SLIDER · AUTO', href: '#/cities' },
+      { svg: 'torch', ac: '#d9602f', t: 'Firelight', d: 'No electric light in the Bronze Age: at night wooden torches ignite along the page and throw a flickering glow. By day they are out.', tag: 'NIGHT · TORCHES', href: '#/home' },
+      { svg: 'river', ac: '#2f7580', t: 'How cities end', d: 'A living valley: drag the river away, dim the monsoon, cut the trade, and watch a city empty. Then stress-test one yourself.', tag: 'LIVING DIORAMA', href: '#/decline' },
+      { svg: 'paw', ac: '#a0522d', t: 'A pup of your own', d: 'Eight characters, each with its own voice. It sits, naps, fetches, digs for gems, and has a house to sleep in.', tag: 'COMPANION · 8 CHOICES', href: '#/settings' },
+      { svg: 'flute', ac: '#8a9a5b', t: 'A soundtrack to choose', d: 'The Mohenjo Mohenjo theme plus eight generated tracks. Tempo, reverb, shuffle and a time-aware mood, all in a mini player.', tag: 'MUSIC PLAYER', href: '#/settings' },
+      { svg: 'stamp', ac: '#8f4a31', t: 'Seal stamps', d: 'Switch it on and any click presses an Indus seal into the clay. Collect all eight motifs. Off by default.', tag: 'OPT-IN · 8 SEALS', href: '#/settings' },
+      { svg: 'phone', ac: '#2f6f6a', t: 'Made for every screen', d: 'Touch joystick, a fetch button, compact cards, reduced-motion support and a design that stays light on phones.', tag: 'MOBILE READY', href: '#/home' }
     ];
     wrap.innerHTML = items.map((it, i) => `
       <a class="ivc-card" href="${it.href}" style="--ac:${it.ac}">
