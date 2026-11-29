@@ -1347,6 +1347,36 @@ window.IVC = window.IVC || {};
         g.fillStyle = gr; g.fillRect(fx - 9, fy - 9, 18, 18);
       }
     }
+    // open fires: wooden torches flank every monument, and the player carries one
+    g.globalCompositeOperation = 'source-over';
+    const flame = (X, Y, sz, seed, stick) => {
+      const f1 = 1 + 0.13 * Math.sin(t * 13 + seed) + 0.07 * Math.sin(t * 23 + seed * 2), f2 = 1 + 0.18 * Math.sin(t * 17 + seed * 3);
+      if (stick) {
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(X + 2 * sz, Y + 15 * sz, 6 * sz, 2 * sz, 0, 0, 7); g.fill();
+        const pg = g.createLinearGradient(X - 2 * sz, 0, X + 2 * sz, 0); pg.addColorStop(0, '#2a150a'); pg.addColorStop(0.5, '#8a5a30'); pg.addColorStop(1, '#3a200e');
+        g.fillStyle = pg; g.fillRect(X - 1.8 * sz, Y, 3.6 * sz, 15 * sz);
+        g.fillStyle = 'rgba(0,0,0,.35)'; for (let k = 0; k < 4; k++) g.fillRect(X - 1.8 * sz, Y + 3 * sz + k * 3 * sz, 3.6 * sz, 0.8 * sz);
+      }
+      g.fillStyle = '#24120a'; g.beginPath(); g.ellipse(X, Y - 1 * sz, 3.6 * sz, 4.4 * sz, 0, 0, 7); g.fill();
+      g.fillStyle = '#ff9a3a'; g.beginPath(); g.ellipse(X, Y - 4 * sz, 2.4 * sz, 1.2 * sz, 0, 0, 7); g.fill();
+      const tear = (w, h, col, dx) => { g.fillStyle = col; g.beginPath(); g.moveTo(X + dx - w, Y - 4 * sz); g.quadraticCurveTo(X + dx - w * 1.1, Y - 4 * sz - h * 0.55, X + dx, Y - 4 * sz - h); g.quadraticCurveTo(X + dx + w * 1.1, Y - 4 * sz - h * 0.55, X + dx + w, Y - 4 * sz); g.closePath(); g.fill(); };
+      tear(4.2 * sz, 13 * sz * f1, 'rgba(232,84,26,.95)', Math.sin(t * 9 + seed) * 0.8 * sz);
+      tear(3 * sz, 10 * sz * f2, '#ffa530', Math.sin(t * 11 + seed) * 0.5 * sz);
+      tear(1.6 * sz, 6.5 * sz * f1, '#ffe58a', 0);
+      for (let k = 0; k < 2; k++) {                       // a spark or two
+        const ph = (t * 0.9 + k * 0.5 + seed) % 1;
+        g.fillStyle = 'rgba(255,190,90,' + (1 - ph) + ')'; g.fillRect(X + Math.sin(ph * 6 + k) * 4 * sz, Y - 8 * sz - ph * 16 * sz, 1.4 * sz, 1.4 * sz);
+      }
+    };
+    (state.city.monuments || []).forEach((m, i) => {
+      const mw = (m.w || 1), mh = (m.h || 1);
+      [[m.x * TILE - 5, (m.y + mh) * TILE + 2], [(m.x + mw) * TILE + 5, (m.y + mh) * TILE + 2]].forEach((pt, k) => {
+        const q = project(pt[0], pt[1]);
+        if (q.x < -30 || q.y < -40 || q.x > W + 30 || q.y > H + 60) return;
+        flame(q.x, q.y - 16 * z * 0.5, z * 0.62, i * 3 + k, true);
+      });
+    });
+    { const p = state.player, q = project(p.x + 7, p.y - 4); flame(q.x, q.y - 20 * z * 0.5, z * 0.5, 7, true); }
     g.restore();
   }
 

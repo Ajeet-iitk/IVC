@@ -9,6 +9,7 @@ window.IVC = window.IVC || {};
   let lastStep = 0;
 
   const TRACKS = [
+    { name: 'Mohenjo Mohenjo', desc: 'The theme song · Pendu Jatt (tempo slider changes its speed)', file: 'assets/audio/mohenjo-mohenjo.mp3', song: true },
     { name: 'Indus Dawn', desc: 'Slow raga · flute over a tanpura drone', root: 146.83, scale: [0, 2, 3, 5, 7, 9, 10], tempo: 0.62, drone: 0.055, wave: 0 },
     { name: 'Citadel Nights', desc: 'Minor colours · steady frame drum', root: 130.81, scale: [0, 1, 4, 5, 7, 8, 11], tempo: 0.92, drone: 0.065, wave: 0 },
     { name: 'Lothal Tide', desc: 'Sea wash · gentle plucked strings', root: 164.81, scale: [0, 1, 3, 5, 7, 8, 10], tempo: 0.5, drone: 0.045, wave: 0.05 },
@@ -20,7 +21,7 @@ window.IVC = window.IVC || {};
   ];
   let reverbWet = null, nextShuffle = 0, nextMood = 0;
   // which track suits the hour (used by the time-aware mode)
-  function moodFor(h) { return h >= 5 && h < 9 ? 0 : h >= 9 && h < 16 ? 3 : h >= 16 && h < 19 ? 4 : h >= 19 && h < 23 ? 6 : 1; }
+  function moodFor(h) { return h >= 5 && h < 9 ? 1 : h >= 9 && h < 16 ? 4 : h >= 16 && h < 19 ? 5 : h >= 19 && h < 23 ? 7 : 2; }
 
   function now() { return ctx ? ctx.currentTime : 0; }
 
@@ -65,13 +66,39 @@ window.IVC = window.IVC || {};
     musicBus.gain.setTargetAtTime(s.music ? s.musicVol * 0.34 : 0, t, 0.25);
     sfxBus.gain.setTargetAtTime(s.sfx ? s.sfxVol * 0.5 : 0, t, 0.05);
     if (reverbWet) reverbWet.gain.setTargetAtTime((s.musicReverb === undefined ? 0.35 : s.musicReverb) * 0.9, t, 0.2);
-    if (s.track !== track) { track = s.track; rebuildDrone(); }
-    if (s.music && !started) startMusic();
-    if (!s.music) stopMusic();
+    if (s.track !== track) { track = s.track; if (!isSong()) rebuildDrone(); }
+    if (isSong()) {
+      if (started) stopMusic();                         // silence the synth, the song takes over
+      if (s.music) songStart(s); else songPause();
+    } else {
+      songPause();
+      if (s.music && !started) startMusic();
+      if (!s.music) stopMusic();
+    }
   }
 
+  /* ── the theme song: a plain <audio> element (works from file:// and static hosts alike) ── */
+  let songEl = null;
+  function isSong() { return !!(TRACKS[track] && TRACKS[track].file); }
+  function songStart(s) {
+    const cfg = TRACKS[track];
+    if (!songEl) {
+      songEl = new Audio(); songEl.preload = 'auto';
+      songEl.addEventListener('ended', () => {            // shuffle: move on when the song finishes
+        const st = IVC.Settings ? IVC.Settings.all() : {};
+        if (st.shuffle) { let n = Math.floor(Math.random() * TRACKS.length); if (n === track) n = (n + 1) % TRACKS.length; IVC.Settings.set('track', n); }
+      });
+    }
+    if (songEl.dataset.f !== cfg.file) { songEl.src = cfg.file; songEl.dataset.f = cfg.file; }
+    songEl.loop = !s.shuffle;
+    songEl.volume = Math.max(0, Math.min(1, s.musicVol * 0.9));
+    try { songEl.preservesPitch = true; songEl.playbackRate = Math.max(0.5, Math.min(1.6, s.musicTempo || 1)); } catch (e) {}
+    if (songEl.paused) { const pr = songEl.play(); if (pr && pr.catch) pr.catch(() => {}); }
+  }
+  function songPause() { if (songEl && !songEl.paused) songEl.pause(); }
+
   function startMusic() {
-    if (!ctx) return;
+    if (!ctx || isSong()) return;
     if (ctx.state === 'suspended') ctx.resume();
     started = true;
     rebuildDrone();
@@ -274,11 +301,20 @@ window.IVC = window.IVC || {};
 
   // the puppy's real recorded whimper (assets/audio/puppy-whimper.mp3); falls back to a synthesised one
   let whimperEl = null, whimperUntil = 0, whimperFade = null;
+  const PITCH = { dog: 1, beagle: 1.12, husky: 0.88, dalmatian: 1.04, pug: 1.28, pariah: 0.96, cat: 1, smilodon: 0.6 };
+  function pupVol() { const v = IVC.Settings ? IVC.Settings.get('puppyVol') : 0.8; return (v === undefined ? 0.8 : v) * 1.25; }
+  function pupPitch() { return PITCH[IVC.Settings ? IVC.Settings.get('companionKind') : 'dog'] || 1; }
+  function pblip(freq, dur, type, vol, slide) { blip(freq * pupPitch(), dur, type, vol * pupVol(), slide ? slide * pupPitch() : slide); }
+  function pnoise(dur, freq, q, vol) { noiseHit(dur, freq, q, vol * pupVol()); }
   function synthWhine() { blip(700, 0.35, 'sine', 0.06, 420); setTimeout(() => blip(560, 0.3, 'sine', 0.05, 340), 260); }
   function whimper() {
+    const choice = IVC.Settings ? IVC.Settings.get('puppySound') : 'whimper';
+    const pick = choice === 'mix' ? ['whimper', 'bark', 'yip'][Math.floor(Math.random() * 3)] : choice;
+    if (pick === 'bark') { SFX.bark(); return; }
+    if (pick === 'yip') { SFX.yip(); return; }
     const t = performance.now();
     if (t < whimperUntil) return;                       // never stack whimpers
-    const vol = Math.min(1, (IVC.Settings ? IVC.Settings.get('sfxVol') : 0.65) * 1.15);
+    const vol = Math.min(1, (IVC.Settings ? IVC.Settings.get('sfxVol') : 0.65) * 1.15 * Math.min(1.25, pupVol()));
     try {
       if (!whimperEl) { whimperEl = new Audio('assets/audio/puppy-whimper.mp3'); whimperEl.preload = 'auto'; whimperEl.addEventListener('error', () => { console.warn('puppy whimper failed to load'); whimperUntil = 0; }); }
       clearInterval(whimperFade);
@@ -308,33 +344,35 @@ window.IVC = window.IVC || {};
     coin: () => { blip(1200, 0.06, 'square', 0.08, 1500); setTimeout(() => blip(1600, 0.08, 'square', 0.06, 1200), 55); },
     splash: () => { noiseHit(0.5, 900, 0.5, 0.16); blip(300, 0.2, 'sine', 0.06, 140); },
     dig: () => { noiseHit(0.12, 600, 1.8, 0.10); blip(140, 0.09, 'triangle', 0.05, 90); },
-    bark: () => { blip(330, 0.07, 'sawtooth', 0.10, 220); setTimeout(() => blip(260, 0.08, 'sawtooth', 0.09, 170), 90); },
+    bark: () => { pblip(330, 0.07, 'sawtooth', 0.10, 220); setTimeout(() => pblip(260, 0.08, 'sawtooth', 0.09, 170), 90); },
     purr: () => { blip(150, 0.24, 'triangle', 0.06, 120); setTimeout(() => blip(140, 0.22, 'triangle', 0.05, 110), 120); },
     roar: () => { blip(120, 0.28, 'sawtooth', 0.09, 70); noiseHit(0.22, 420, 0.8, 0.05); },
     brush: () => noiseHit(0.16, 3200, 1.2, 0.05),
     sieve: () => { noiseHit(0.1, 1800, 1.4, 0.06); setTimeout(() => noiseHit(0.1, 2100, 1.4, 0.05), 90); },
     ping: () => bell(1200, 0.5, 0.07),
     stamp: () => { blip(125, 0.13, 'triangle', 0.13, 66); noiseHit(0.07, 700, 1.1, 0.07); setTimeout(() => blip(780, 0.05, 'triangle', 0.04, 520), 40); },
-    snore: () => { blip(96, 0.55, 'sawtooth', 0.035, 66); noiseHit(0.45, 260, 0.7, 0.025); },
+    snore: () => { pblip(96, 0.55, 'sawtooth', 0.035, 66); pnoise(0.45, 260, 0.7, 0.025); },
     clay: () => { blip(190, 0.09, 'triangle', 0.13, 105); noiseHit(0.05, 1400, 1.2, 0.07); },
     crack: () => { noiseHit(0.09, 3600, 2, 0.10); blip(900, 0.05, 'square', 0.05, 500); setTimeout(() => noiseHit(0.05, 4200, 2, 0.06), 60); },
     shatter: () => { noiseHit(0.3, 2800, 0.9, 0.2); blip(150, 0.16, 'sawtooth', 0.08, 60); [0, 40, 85, 130, 190, 260].forEach(d => setTimeout(() => blip(1400 + Math.random() * 2400, 0.07, 'triangle', 0.06, 800), d)); },
     tock: () => { blip(330, 0.05, 'square', 0.09, 220); noiseHit(0.03, 900, 1, 0.05); },
     powerup: () => { [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => blip(f, 0.09, 'square', 0.07, f * 1.1), i * 60)); },
     lose: () => { blip(300, 0.45, 'sawtooth', 0.1, 70); setTimeout(() => noiseHit(0.25, 300, 0.8, 0.1), 150); },
-    yip: () => { blip(620, 0.06, 'square', 0.07, 900); setTimeout(() => blip(780, 0.07, 'square', 0.06, 1000), 70); },
-    yap: () => { blip(380, 0.07, 'sawtooth', 0.09, 300); setTimeout(() => blip(420, 0.08, 'sawtooth', 0.08, 320), 110); },
-    happy: () => { [0, 100, 200].forEach((d, i) => setTimeout(() => blip(480 + i * 90, 0.07, 'square', 0.07, 640 + i * 90), d)); },
-    pant: () => { noiseHit(0.09, 2600, 1.2, 0.04); setTimeout(() => noiseHit(0.09, 2400, 1.2, 0.035), 200); setTimeout(() => noiseHit(0.09, 2600, 1.2, 0.03), 400); },
+    yip: () => { pblip(620, 0.06, 'square', 0.07, 900); setTimeout(() => pblip(780, 0.07, 'square', 0.06, 1000), 70); },
+    yap: () => { pblip(380, 0.07, 'sawtooth', 0.09, 300); setTimeout(() => pblip(420, 0.08, 'sawtooth', 0.08, 320), 110); },
+    happy: () => { [0, 100, 200].forEach((d, i) => setTimeout(() => pblip(480 + i * 90, 0.07, 'square', 0.07, 640 + i * 90), d)); },
+    pant: () => { pnoise(0.09, 2600, 1.2, 0.04); setTimeout(() => pnoise(0.09, 2400, 1.2, 0.035), 200); setTimeout(() => pnoise(0.09, 2600, 1.2, 0.03), 400); },
     whine: () => whimper(),
-    sniff: () => { noiseHit(0.1, 3000, 1.5, 0.05); setTimeout(() => noiseHit(0.08, 3400, 1.5, 0.04), 130); },
+    sniff: () => { pnoise(0.1, 3000, 1.5, 0.05); setTimeout(() => pnoise(0.08, 3400, 1.5, 0.04), 130); },
     jcb: () => { noiseHit(0.5, 260, 0.9, 0.12); blip(70, 0.4, 'sawtooth', 0.05, 52); },
     camera: () => { noiseHit(0.05, 4000, 1.5, 0.08); blip(1500, 0.04, 'square', 0.05, 900); },
     unlock: () => { bell(880, 1.2, 0.12); setTimeout(() => bell(1320, 1.4, 0.1), 180); },
     page: () => noiseHit(0.18, 2400, 0.6, 0.05)
   };
 
+  const PUPPY = { bark: 1, yip: 1, yap: 1, happy: 1, pant: 1, sniff: 1, snore: 1, whine: 1 };
   function play(name) {
+    if (PUPPY[name] && IVC.Settings && !IVC.Settings.get('puppyVoice')) return;       // puppy voice switched off
     if (IVC.Settings && IVC.Settings.get('sfx') && name === 'whine') { whimper(); return; }   // a plain <audio> clip: needs no AudioContext
     if (!ctx) return;
     if (!IVC.Settings || !IVC.Settings.get('sfx')) return;
@@ -350,18 +388,20 @@ window.IVC = window.IVC || {};
 
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
-    if (document.hidden) { try { ctx.suspend(); } catch (e) {} }
-    else { try { ctx.resume(); } catch (e) {} }
+    if (document.hidden) { try { ctx.suspend(); } catch (e) {} songPause(); }
+    else { try { ctx.resume(); } catch (e) {} sync(); }
   });
 
   IVC.Audio = {
     init, unlock, sync, play,
     TRACKS,
     setTrack(i) {
-      track = i;
       if (IVC.Settings) IVC.Settings.set('track', i);
-      rebuildDrone();
+      track = i;
+      if (!isSong()) rebuildDrone();
+      sync();
     },
+    get isSong() { return isSong(); },
     next() { this.setTrack((track + 1) % TRACKS.length); },
     prev() { this.setTrack((track + TRACKS.length - 1) % TRACKS.length); },
     get trackIndex() { return track; },

@@ -112,6 +112,7 @@
     IVC.Games.setup();
     if (IVC.Pet) IVC.Pet.init();
     if (IVC.Stamp) IVC.Stamp.init();
+    if (IVC.Torches) IVC.Torches.init();
     if (IVC.Museum) IVC.Museum.init();
     if (IVC.Decline) IVC.Decline.init();
 

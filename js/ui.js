@@ -108,6 +108,41 @@ window.IVC = window.IVC || {};
     return s;
   }
 
+  // a gallery of puppy characters: tap one to adopt it, tap the speaker to hear its voice
+  function characterPicker() {
+    const row = document.createElement('div');
+    row.className = 'set-row set-row-wide';
+    const names = { dog: 'Sheru', beagle: 'Moti', husky: 'Barfi', dalmatian: 'Chitti', pug: 'Bholu', pariah: 'Kalu', cat: 'Billo', smilodon: 'Dantu' };
+    const blurb = { dog: 'Golden pup', beagle: 'Beagle', husky: 'Husky', dalmatian: 'Dalmatian', pug: 'Pug', pariah: 'Indian pariah', cat: 'Cat', smilodon: 'Sabre-tooth cub' };
+    row.innerHTML = '<div class="set-label"><b>Meet the characters</b><span>Tap a character to adopt it. The speaker plays its voice.</span></div><div class="char-grid"></div>';
+    const grid = row.querySelector('.char-grid');
+    Object.keys(names).forEach(k => {
+      const card = document.createElement('div');
+      card.className = 'char-card' + (IVC.Settings.get('companionKind') === k ? ' on' : '');
+      card.dataset.k = k;
+      const cv = document.createElement('canvas'); cv.width = 84; cv.height = 70;
+      if (IVC.PetArt) { const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; IVC.PetArt.draw(g, 42, 62, 2.4, k, { face: 1, moving: false, blink: 0, t: 0, sit: 0 }); }
+      card.appendChild(cv);
+      card.insertAdjacentHTML('beforeend', '<b>' + names[k] + '</b><span>' + blurb[k] + '</span><button type="button" class="char-voice" aria-label="Hear ' + names[k] + '">🔊</button>');
+      card.addEventListener('click', e => {
+        if (e.target.closest('.char-voice')) return;
+        IVC.Settings.set('companionKind', k);
+        grid.querySelectorAll('.char-card').forEach(c2 => c2.classList.toggle('on', c2.dataset.k === k));
+        const sel = document.querySelector('#settingsList select[data-key="companionKind"]'); if (sel) sel.value = k;
+        IVC.Audio.unlock(); IVC.Audio.play(k === 'cat' ? 'purr' : k === 'smilodon' ? 'roar' : 'yap');
+      });
+      card.querySelector('.char-voice').addEventListener('click', e => {
+        e.stopPropagation(); IVC.Audio.unlock();
+        const prev = IVC.Settings.get('companionKind');
+        IVC.Settings.set('companionKind', k);            // so the voice uses this breed's pitch
+        IVC.Audio.play(k === 'cat' ? 'purr' : k === 'smilodon' ? 'roar' : 'bark');
+        IVC.Settings.set('companionKind', prev);
+      });
+      grid.appendChild(card);
+    });
+    return row;
+  }
+
   function setRow(label, desc, control) {
     const row = document.createElement('div');
     row.className = 'set-row';
@@ -183,6 +218,12 @@ window.IVC = window.IVC || {};
       { label: t('companion_cat'), value: 'cat' },
       { label: t('companion_smilodon'), value: 'smilodon' }
     ])));
+    world.appendChild(characterPicker());
+    world.appendChild(setRow('Puppy voice', 'Barks, yips, whimpers and snores from your puppy. Each breed has its own pitch.', switchEl('puppyVoice')));
+    world.appendChild(setRow('Puppy volume', '', rangeEl('puppyVol', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
+    world.appendChild(setRow('Puppy click sound', 'What you hear when you click the puppy.', selectEl('puppySound', [
+      { label: 'Recorded whimper', value: 'whimper' }, { label: 'Happy bark', value: 'bark' }, { label: 'Quick yip', value: 'yip' }, { label: 'Mixed', value: 'mix' }
+    ])));
 
     /* sound */
     const sound = group('set_group_audio');
@@ -197,6 +238,13 @@ window.IVC = window.IVC || {};
     sound.appendChild(setRow(t('set_sfx_vol'), '', rangeEl('sfxVol', 0, 1, 0.05, v => Math.round(v * 100) + '%')));
 
     /* accessibility */
+    const gm = group('set_group_games');
+    gm.appendChild(setRow('Game difficulty', 'Easy, Normal or Hard — changes board sizes, speed, lives and hints in every game.', selectEl('gameDifficulty', [
+      { label: 'Easy · relaxed with hints', value: 0 }, { label: 'Normal', value: 1 }, { label: 'Hard · for archaeologists', value: 2 }
+    ])));
+    gm.appendChild(setRow('Intro card', 'Show the how-to-play card before each game starts.', switchEl('gameIntro')));
+    gm.appendChild(setRow('Auto-pause', 'Pause a running game when you switch tabs or windows.', switchEl('gameAutoPause')));
+
     const acc = group('set_group_access');
     acc.appendChild(setRow(t('set_motion'), t('set_motion_d'), switchEl('reduceMotion')));
 
