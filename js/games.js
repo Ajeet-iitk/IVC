@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════
-   GAMES — Seal Match · Drain Logic · Weight of Trade · Lothal Sail · ASI Dig
+   GAMES — Seal Match · Drain Logic · Weight of Trade · Lothal Sail · ASI Dig · Pot Smash
    ═══════════════════════════════════════════════════════════════ */
 window.IVC = window.IVC || {};
 (function (IVC) {
@@ -1020,6 +1020,299 @@ window.IVC = window.IVC || {};
     return { tick, paint, tap, move, hover: hoverMove, up, key, destroy };
   }
 
+  /* ═════════════ 6. POT SMASH — a Harappan potter's breakout ═════════════ */
+  function PotSmash() {
+    // vessel types after the Harappan ceramic repertoire: storage jars, lidded urns, dish-on-stand, goblets, small pots, painted vases
+    const TYPES = {
+      J: { name: 'Storage jar', hp: 2, pts: 30, w: 54, h: 46, fact: 'Big ovoid storage jars held grain and water. Many were made on a fast wheel and fired in updraught kilns.' },
+      U: { name: 'Lidded urn', hp: 2, pts: 40, w: 52, h: 48, fact: 'Lidded urns with black-on-red painting are a hallmark of Harappan pottery. Some held burials.' },
+      D: { name: 'Dish-on-stand', hp: 1, pts: 20, w: 56, h: 46, fact: 'Dish-on-stand vessels are thought to be offering or serving stands. They break very easily.' },
+      G: { name: 'Goblet', hp: 1, pts: 10, w: 30, h: 46, fact: 'Tall, pointed-base goblets are found by the thousand at Mohenjo-daro. They may have been disposable cups.' },
+      P: { name: 'Small pot', hp: 1, pts: 10, w: 40, h: 36, fact: 'Small round pots held oils, pigments and perfumed pastes. Some stood in house courtyards.' },
+      V: { name: 'Painted vase', hp: 2, pts: 40, w: 34, h: 50, fact: 'Tall vases were painted with leaf scales and intersecting circles in black pigment on a red slip.' }
+    };
+    const LEVELS = [
+      ['..V.UU.V..', '.JJPPPPJJ.', 'GDGDGDGDGD', 'PPPPPPPPPP'],
+      ['UVUVUVUVUV', '.JJ.PP.JJ.', 'DGDGDGDGDG', '.PPPPPPPP.', '..GG..GG..'],
+      ['JUJUJUJUJU', 'VDVDVDVDVD', 'JPJPJPJPJP', 'UGUGUGUGUG', '.DDDDDDDD.']
+    ];
+    const PU = { wide: { col: '#e0714f', name: 'CARNELIAN · WIDE CART', t: 11 }, axe: { col: '#d8a94a', name: 'COPPER AXE · SMASH THROUGH', t: 7 }, life: { col: '#58c9b5', name: 'SEAL · EXTRA LIFE', t: 0 } };
+    const CELLW = 64, CELLH = 56, OX = 40, OY = 64;
+    let pots = [], ball, paddle, shards = [], dust = [], drops = [], texts = [];
+    let level = 0, score = 0, lives = 3, combo = 1, state = 'ready', shake = 0, flashFact = '', factT = 0;
+    let wideT = 0, axeT = 0, seen = {}, t = 0, hits = 0, broke = 0;
+    let target = 360;
+
+    function build(lv) {
+      pots = [];
+      LEVELS[lv].forEach((row, r) => {
+        for (let c = 0; c < row.length; c++) {
+          const k = row[c];
+          if (k === '.') continue;
+          const ty = TYPES[k];
+          pots.push({ k, c, r, x: OX + c * CELLW + CELLW / 2, y: OY + r * CELLH + CELLH / 2, w: ty.w, h: ty.h, hp: ty.hp, max: ty.hp, flash: 0, wob: Math.random() * 6 });
+        }
+      });
+    }
+    function resetBall() {
+      ball = { x: paddle.x, y: paddle.y - 14, vx: 0, vy: 0, r: 7, trail: [] };
+      state = 'ready';
+    }
+    function reset() {
+      level = 0; score = 0; lives = 3; combo = 1; shards = []; dust = []; drops = []; texts = []; seen = {}; wideT = 0; axeT = 0; hits = 0; broke = 0;
+      paddle = { x: 360, y: 452, w: 96, h: 12 };
+      target = 360;
+      build(0); resetBall(); updateScore();
+    }
+    function updateScore() {
+      IVC.Games.setScore('SCORE ' + score + ' · LEVEL ' + (level + 1) + '/' + LEVELS.length + ' · ' + '♥'.repeat(Math.max(0, lives)));
+    }
+    function speed() { return Math.min(520, 330 + level * 40 + hits * 1.2); }
+    function launch() {
+      if (state !== 'ready') return;
+      state = 'play';
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 0.5, s = speed();
+      ball.vx = Math.cos(a) * s; ball.vy = Math.sin(a) * s;
+      IVC.Audio.play('tock');
+    }
+    function say(txt) { flashFact = txt; factT = 5; }
+
+    function breakPot(p) {
+      const ty = TYPES[p.k];
+      pots.splice(pots.indexOf(p), 1);
+      score += ty.pts * combo; combo = Math.min(8, combo + 1); broke++; shake = Math.max(shake, ty.hp > 1 ? 0.4 : 0.22);
+      IVC.Audio.play('shatter');
+      const cols = p.k === 'U' || p.k === 'V' ? ['#c0623e', '#9a4a2e', '#2a1810', '#d9805a'] : ['#d9b183', '#c28d62', '#a8714a', '#ecd0a4'];
+      for (let i = 0; i < 16; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 90 + Math.random() * 220;
+        shards.push({ x: p.x + (Math.random() - 0.5) * p.w * 0.7, y: p.y + (Math.random() - 0.5) * p.h * 0.7, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 14, s: 4 + Math.random() * 7, c: cols[i % cols.length], a: 1 });
+      }
+      for (let i = 0; i < 8; i++) dust.push({ x: p.x, y: p.y + p.h / 3, vx: (Math.random() - 0.5) * 90, vy: -20 - Math.random() * 50, r: 4 + Math.random() * 7, a: 0.5 });
+      texts.push({ x: p.x, y: p.y - 8, s: '+' + ty.pts * (combo - 1 > 0 ? combo - 1 : 1), a: 1 });
+      if (!seen[p.k]) { seen[p.k] = 1; say(ty.name.toUpperCase() + ' — ' + ty.fact); }
+      if (Math.random() < 0.2) {
+        const kinds = ['wide', 'wide', 'axe', 'axe', 'life'];
+        drops.push({ x: p.x, y: p.y, kind: kinds[Math.floor(Math.random() * kinds.length)], t: 0 });
+      }
+      updateScore();
+    }
+
+    function hitPot(p, axe) {
+      p.flash = 1;
+      p.hp -= axe ? 3 : 1;
+      if (p.hp <= 0) { breakPot(p); return true; }
+      IVC.Audio.play('crack'); score += 5; updateScore();
+      return false;
+    }
+
+    function tickBall(dt) {
+      const b = ball;
+      b.trail.push({ x: b.x, y: b.y }); if (b.trail.length > 9) b.trail.shift();
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx); IVC.Audio.play('tap'); }
+      if (b.x > 720 - b.r) { b.x = 720 - b.r; b.vx = -Math.abs(b.vx); IVC.Audio.play('tap'); }
+      if (b.y < b.r + 36) { b.y = b.r + 36; b.vy = Math.abs(b.vy); IVC.Audio.play('tap'); }
+      // paddle
+      const pw = paddle.w / 2;
+      if (b.vy > 0 && b.y + b.r >= paddle.y && b.y - b.r <= paddle.y + paddle.h && b.x > paddle.x - pw - 4 && b.x < paddle.x + pw + 4) {
+        const off = (b.x - paddle.x) / pw, a = -Math.PI / 2 + off * 1.05, s = speed();
+        b.vx = Math.cos(a) * s; b.vy = Math.sin(a) * s; b.y = paddle.y - b.r - 0.5;
+        combo = 1; hits++; IVC.Audio.play('tock');
+        for (let i = 0; i < 3; i++) dust.push({ x: b.x, y: paddle.y, vx: (Math.random() - 0.5) * 60, vy: -20 - Math.random() * 30, r: 3 + Math.random() * 3, a: 0.4 });
+      }
+      // pots
+      for (const p of pots) {
+        const dx = b.x - p.x, dy = b.y - p.y, hw = p.w / 2 + b.r - 2, hh = p.h / 2 + b.r - 2;
+        if (Math.abs(dx) < hw && Math.abs(dy) < hh) {
+          const axe = axeT > 0;
+          const px2 = hw - Math.abs(dx), py2 = hh - Math.abs(dy);
+          const broke2 = hitPot(p, axe);
+          if (!axe || !broke2) {
+            if (px2 < py2) b.vx = (dx > 0 ? 1 : -1) * Math.abs(b.vx); else b.vy = (dy > 0 ? 1 : -1) * Math.abs(b.vy);
+          }
+          if (!broke2) IVC.Audio.play('clay');
+          break;
+        }
+      }
+      if (b.y > 500) {
+        lives--; combo = 1; IVC.Audio.play('lose'); shake = 0.5; updateScore();
+        if (lives <= 0) { state = 'over'; saveBest('pots', score, false); IVC.Audio.play('error'); }
+        else resetBall();
+      }
+      if (!pots.length) {
+        if (level + 1 >= LEVELS.length) { state = 'won'; saveBest('pots', score, false); IVC.Audio.play('success'); IVC.UI.toast('Master Potter · ' + score + ' points', 'score'); }
+        else { level++; build(level); resetBall(); drops = []; IVC.Audio.play('success'); say('LEVEL ' + (level + 1) + ' — the kiln is loaded again.'); updateScore(); }
+      }
+    }
+
+    function tick(dt) {
+      t += dt;
+      paddle.x += (Math.max(paddle.w / 2, Math.min(720 - paddle.w / 2, target)) - paddle.x) * Math.min(1, dt * 22);
+      const wantW = wideT > 0 ? 150 : 96;
+      paddle.w += (wantW - paddle.w) * Math.min(1, dt * 8);
+      if (wideT > 0) wideT -= dt;
+      if (axeT > 0) axeT -= dt;
+      if (shake > 0) shake = Math.max(0, shake - dt * 2.4);
+      if (factT > 0) factT -= dt;
+      if (state === 'ready') { ball.x = paddle.x; ball.y = paddle.y - 14; }
+      else if (state === 'play') tickBall(dt);
+      pots.forEach(p => { if (p.flash > 0) p.flash = Math.max(0, p.flash - dt * 5); });
+      shards.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 900 * dt; s.rot += s.vr * dt; s.a -= dt * 0.7; });
+      shards = shards.filter(s => s.a > 0 && s.y < 520);
+      dust.forEach(d => { d.x += d.vx * dt; d.y += d.vy * dt; d.a -= dt * 0.9; d.r += dt * 8; });
+      dust = dust.filter(d => d.a > 0);
+      texts.forEach(x => { x.y -= 30 * dt; x.a -= dt * 1.1; });
+      texts = texts.filter(x => x.a > 0);
+      drops.forEach(d => { d.y += 130 * dt; d.t += dt; });
+      drops = drops.filter(d => {
+        if (d.y > paddle.y - 6 && d.y < paddle.y + 18 && Math.abs(d.x - paddle.x) < paddle.w / 2 + 10) {
+          const pu = PU[d.kind];
+          if (d.kind === 'wide') wideT = pu.t; else if (d.kind === 'axe') axeT = pu.t; else { lives = Math.min(5, lives + 1); updateScore(); }
+          score += 25; say(pu.name); IVC.Audio.play('powerup'); updateScore();
+          return false;
+        }
+        return d.y < 500;
+      });
+    }
+
+    /* ── drawing the clay ── */
+    function body(g, x, y, rx, ry, c1, c2) {
+      const gr = g.createLinearGradient(x - rx, 0, x + rx, 0);
+      gr.addColorStop(0, c1); gr.addColorStop(0.45, c2); gr.addColorStop(1, c1);
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    }
+    function drawPot(g, p) {
+      const x = p.x + Math.sin(t * 1.3 + p.wob) * 0.4, y = p.y, k = p.k;
+      g.save();
+      g.fillStyle = 'rgba(30,14,6,.28)'; g.beginPath(); g.ellipse(x + 2, y + p.h / 2 - 1, p.w * 0.42, 3.4, 0, 0, 7); g.fill();
+      const buff = ['#e3bf92', '#c99a6c'], red = ['#c9663f', '#9a4a2e'];
+      if (k === 'J') {
+        body(g, x, y + 4, 23, 20, buff[0], buff[1]);
+        g.fillStyle = buff[1]; g.fillRect(x - 8, y - 20, 16, 8); body(g, x, y - 20, 10, 3.4, '#e8c99c', '#d3a874');
+        g.strokeStyle = 'rgba(80,40,16,.25)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y + 4, 23, 7, 0, 0, Math.PI); g.stroke();
+      } else if (k === 'U') {
+        body(g, x, y + 5, 22, 18, red[0], red[1]);
+        g.fillStyle = '#2a1810'; g.fillRect(x - 21, y - 2, 42, 3); g.fillRect(x - 20, y + 9, 40, 2);
+        g.fillStyle = 'rgba(30,14,6,.55)'; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(x + i * 6, y + 3); g.lineTo(x + i * 6 + 3, y + 8); g.lineTo(x + i * 6 - 3, y + 8); g.fill(); }
+        g.fillStyle = red[1]; g.beginPath(); g.ellipse(x, y - 11, 15, 8, 0, Math.PI, 0); g.fill(); g.fillStyle = '#e6c39a'; g.fillRect(x - 3, y - 22, 6, 5);
+      } else if (k === 'D') {
+        body(g, x, y - 14, 26, 6, '#ecd0a4', '#cfa676');
+        g.fillStyle = '#d6ad7c'; g.fillRect(x - 3, y - 10, 6, 24);
+        body(g, x, y + 17, 12, 4, '#d9b183', '#b58558');
+      } else if (k === 'G') {
+        g.fillStyle = buff[0]; g.beginPath(); g.moveTo(x - 14, y - 22); g.lineTo(x + 14, y - 22); g.lineTo(x + 7, y + 20); g.lineTo(x - 7, y + 20); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(70,35,12,.22)'; g.fillRect(x + 3, y - 20, 8, 40);
+        body(g, x, y - 22, 14, 3, '#f0d6aa', '#d6ae80');
+      } else if (k === 'P') {
+        body(g, x, y + 3, 19, 15, buff[0], buff[1]);
+        g.fillStyle = buff[1]; g.fillRect(x - 7, y - 14, 14, 5); body(g, x, y - 14, 8.5, 2.8, '#ecd0a4', '#d3a874');
+      } else {
+        g.fillStyle = red[0]; g.beginPath(); g.moveTo(x - 7, y - 19); g.quadraticCurveTo(x - 20, y + 2, x - 11, y + 24); g.lineTo(x + 11, y + 24); g.quadraticCurveTo(x + 20, y + 2, x + 7, y - 19); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(30,14,6,.5)'; g.fillRect(x - 15, y, 30, 3); g.fillRect(x - 12, y + 12, 24, 2);
+        for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(x + i * 5, y + 4); g.lineTo(x + i * 5 + 2.5, y + 9); g.lineTo(x + i * 5 - 2.5, y + 9); g.fill(); }
+        g.fillStyle = red[1]; g.beginPath(); g.ellipse(x, y - 21, 8, 4, 0, Math.PI, 0); g.fill(); g.fillRect(x - 1.5, y - 28, 3, 6);
+      }
+      // outline + cracks when damaged
+      if (p.hp < p.max) {
+        g.strokeStyle = 'rgba(20,8,2,.8)'; g.lineWidth = 1.6; g.beginPath();
+        g.moveTo(x - 4, y - 14); g.lineTo(x + 1, y - 5); g.lineTo(x - 3, y + 2); g.lineTo(x + 3, y + 11); g.moveTo(x + 1, y - 5); g.lineTo(x + 9, y - 2); g.stroke();
+      }
+      if (p.flash > 0) { g.globalAlpha = p.flash * 0.6; g.fillStyle = '#fff'; g.fillRect(x - p.w / 2, y - p.h / 2, p.w, p.h); g.globalAlpha = 1; }
+      g.restore();
+    }
+
+    function paint(g) {
+      const W = 720, H = 480;
+      g.save();
+      if (shake > 0) g.translate((Math.random() - 0.5) * shake * 12, (Math.random() - 0.5) * shake * 12);
+      // workshop wall: mud-brick courses and shelves
+      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#3a2518'); bg.addColorStop(1, '#241509');
+      g.fillStyle = bg; g.fillRect(-20, -20, W + 40, H + 40);
+      g.fillStyle = 'rgba(255,220,170,.05)';
+      for (let r = 0; r < 14; r++) for (let c = 0; c < 9; c++) g.fillRect(c * 84 + (r % 2) * 42, 36 + r * 32, 80, 28);
+      g.fillStyle = '#6b4a2c'; for (let r = 0; r < LEVELS[level].length; r++) { g.fillRect(OX - 6, OY + r * CELLH + CELLH - 6, 10 * CELLW + 12, 6); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(OX - 6, OY + r * CELLH + CELLH, 10 * CELLW + 12, 4); g.fillStyle = '#6b4a2c'; }
+      // header
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, W, 34);
+      text(g, 'POT SMASH · ' + (['THE FIRST KILN', 'MARKET DAY', 'THE GREAT FIRING'][level] || ''), 18, 22, 12, '#f0c96a', 'left', '700');
+      text(g, 'SCORE ' + score, W - 18, 22, 12, '#f2e4c6', 'right', '700');
+      if (combo > 1 && state === 'play') text(g, '×' + combo + ' COMBO', W / 2, 22, 12, '#e0714f', 'center', '800');
+      // pots
+      pots.forEach(p => drawPot(g, p));
+      // falling gifts
+      drops.forEach(d => {
+        const pu = PU[d.kind];
+        g.fillStyle = pu.col; g.beginPath(); g.arc(d.x, d.y, 8 + Math.sin(d.t * 10) * 1, 0, 7); g.fill();
+        g.strokeStyle = '#fff6e2'; g.lineWidth = 1.6; g.stroke();
+        g.fillStyle = '#fff6e2'; g.font = '700 9px "Courier New", monospace'; g.textAlign = 'center';
+        g.fillText(d.kind === 'wide' ? '↔' : d.kind === 'axe' ? '⚒' : '♥', d.x, d.y + 3); g.textAlign = 'start';
+      });
+      // paddle: a wooden cart with wheels
+      const px0 = paddle.x - paddle.w / 2;
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px0 + 3, paddle.y + 14, paddle.w, 4);
+      const pg = g.createLinearGradient(0, paddle.y, 0, paddle.y + paddle.h);
+      pg.addColorStop(0, wideT > 0 ? '#e0714f' : '#b98558'); pg.addColorStop(1, wideT > 0 ? '#a8432c' : '#7a5232');
+      g.fillStyle = pg; rr(g, px0, paddle.y, paddle.w, paddle.h, 4); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(px0 + 3, paddle.y + 2, paddle.w - 6, 2);
+      g.strokeStyle = '#3a2410'; g.lineWidth = 2;
+      [px0 + 14, px0 + paddle.w - 14].forEach(wx => { g.beginPath(); g.arc(wx, paddle.y + paddle.h + 3, 6, 0, 7); g.stroke(); g.beginPath(); g.moveTo(wx - 6, paddle.y + paddle.h + 3); g.lineTo(wx + 6, paddle.y + paddle.h + 3); g.stroke(); });
+      // ball: a river-stone (a copper axe glows when active)
+      if (ball) {
+        ball.trail.forEach((q, i) => { g.globalAlpha = i / 18; g.fillStyle = axeT > 0 ? '#f0c96a' : '#d8c8aa'; g.beginPath(); g.arc(q.x, q.y, ball.r * (i / 10), 0, 7); g.fill(); });
+        g.globalAlpha = 1;
+        const bgd = g.createRadialGradient(ball.x - 2, ball.y - 2, 1, ball.x, ball.y, ball.r + 1);
+        bgd.addColorStop(0, axeT > 0 ? '#ffe9a8' : '#efe6d2'); bgd.addColorStop(1, axeT > 0 ? '#d8a94a' : '#8d8470');
+        g.fillStyle = bgd; g.beginPath(); g.arc(ball.x, ball.y, ball.r, 0, 7); g.fill();
+        g.strokeStyle = 'rgba(20,10,4,.7)'; g.lineWidth = 1.3; g.stroke();
+      }
+      // shards, dust, floating scores
+      shards.forEach(s => { g.save(); g.translate(s.x, s.y); g.rotate(s.rot); g.globalAlpha = Math.max(0, s.a); g.fillStyle = s.c; g.beginPath(); g.moveTo(-s.s, -s.s * 0.5); g.lineTo(s.s, -s.s * 0.2); g.lineTo(s.s * 0.2, s.s * 0.7); g.closePath(); g.fill(); g.strokeStyle = 'rgba(20,8,2,.6)'; g.lineWidth = 1; g.stroke(); g.restore(); });
+      g.globalAlpha = 1;
+      dust.forEach(d => { g.globalAlpha = Math.max(0, d.a); g.fillStyle = '#c7a780'; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); });
+      g.globalAlpha = 1;
+      texts.forEach(x => { g.globalAlpha = Math.max(0, x.a); text(g, x.s, x.x, x.y, 13, '#f0c96a', 'center', '800'); });
+      g.globalAlpha = 1;
+      g.restore();
+      // footer: power-up timers, fact ticker, hearts
+      if (wideT > 0) text(g, 'WIDE CART ' + Math.ceil(wideT) + 's', 18, 468, 10, '#e0714f', 'left', '700');
+      if (axeT > 0) text(g, 'COPPER AXE ' + Math.ceil(axeT) + 's', wideT > 0 ? 130 : 18, 468, 10, '#f0c96a', 'left', '700');
+      text(g, '♥'.repeat(Math.max(0, lives)), W - 18, 468, 14, '#e0714f', 'right', '700');
+      if (factT > 0) {
+        const a = Math.min(1, factT);
+        g.globalAlpha = a; g.fillStyle = 'rgba(8,4,2,.78)'; g.fillRect(24, 400, W - 48, 34);
+        g.font = '600 11px "Outfit", system-ui, sans-serif'; g.fillStyle = '#f2e4c6'; g.textAlign = 'center';
+        wrapText(g, flashFact, W / 2, 415, W - 72, 13);
+        g.textAlign = 'start'; g.globalAlpha = 1;
+      }
+      if (state === 'ready') text(g, level === 0 && score === 0 ? 'MOVE THE CART · TAP OR PRESS SPACE TO LAUNCH' : 'TAP TO LAUNCH', W / 2, 380, 12, '#f2e4c6', 'center', '700');
+      if (state === 'over' || state === 'won') {
+        g.fillStyle = 'rgba(8,4,2,.74)'; g.fillRect(0, 0, W, H);
+        text(g, state === 'won' ? 'MASTER POTTER' : 'THE KILN IS COLD', W / 2, 200, 34, state === 'won' ? '#f0c96a' : '#e0714f', 'center', '800');
+        text(g, score + ' points · ' + broke + ' vessels broken', W / 2, 240, 14, '#f2e4c6', 'center', '600');
+        text(g, 'Tap to play again', W / 2, 282, 12, '#8fa3b8', 'center', '500');
+      }
+    }
+    function wrapText(g, str, x, y, maxW, lh) {
+      const words = str.split(' '); let line = '', yy = y - (str.length > 120 ? 6 : 0);
+      words.forEach(w => { const test = line + w + ' '; if (g.measureText(test).width > maxW && line) { g.fillText(line.trim(), x, yy); line = w + ' '; yy += lh; } else line = test; });
+      g.fillText(line.trim(), x, yy);
+    }
+
+    function setTarget(x) { target = x; }
+    function tap(x) {
+      setTarget(x);
+      if (state === 'over' || state === 'won') { reset(); return; }
+      launch();
+    }
+    function key(k) {
+      if (k === ' ' || k === 'enter') { if (state === 'over' || state === 'won') reset(); else launch(); }
+      if (k === 'arrowleft' || k === 'a') target = Math.max(0, paddle.x - 60);
+      if (k === 'arrowright' || k === 'd') target = Math.min(720, paddle.x + 60);
+      if (k === 'r') reset();
+    }
+    reset();
+    return { tick, paint, tap: (x, y) => tap(x), move: (x) => setTarget(x), hover: (x) => setTarget(x), key };
+  }
+
   /* ═════════════ LIST + CARDS ═════════════ */
   const GAMES = [
     {
@@ -1056,6 +1349,13 @@ window.IVC = window.IVC || {};
       help: 'Pick a tool below the trench (keys 1–6) and tap or drag. Shovel: fast 2×2 but may crack finds. Trowel: slow and safe. Brush: record a find once it shows. Sieve: sparkles reveal nearby finds. GPR (4 charges): ghost-plan of buried walls. JCB (3 charges): clears 3×3 instantly and shatters finds. Uncover every structure to unlock Rakhigarhi.',
       fact: 'By 2020 only about five per cent of Rakhigarhi had been excavated. The largest-known Harappan site is also one of the least understood.',
       make: DigSite
+    },
+    {
+      id: 'pots', title: 'Pot Smash', tag: 'ARCADE · 3 LEVELS · SFX',
+      blurb: 'The potter’s kiln is loaded with Harappan vessels. Bounce a river-stone off your bullock cart and smash storage jars, lidded urns, dish-on-stands and painted vases — then learn what each one was for.',
+      help: 'Move the mouse, drag, or use ← → to slide the cart. Tap or press Space to launch the stone. Big jars and urns need two hits (they crack first). Catch falling gifts: carnelian widens the cart, the copper axe smashes straight through, a seal gives a life. Chain hits without touching the cart for a combo.',
+      fact: 'Harappan potters used a fast wheel and updraught kilns. Black-on-red painted pottery, dish-on-stands and pointed goblets are among the most characteristic finds at Indus sites.',
+      make: PotSmash
     }
   ];
 
@@ -1130,6 +1430,23 @@ window.IVC = window.IVC || {};
       }
       g.fillStyle = 'rgba(240,201,106,.75)'; g.font = '10px "Courier New", monospace';
       g.fillText('RGR-7 · TRENCH 1', 28, 30);
+    } else if (id === 'pots') {
+      g.fillStyle = '#2d1c10'; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,220,170,.06)'; for (let r = 0; r < 6; r++) for (let c = 0; c < 5; c++) g.fillRect(c * 70 + (r % 2) * 35, 10 + r * 32, 66, 28);
+      const potsDraw = [[48, 'j'], [112, 'g'], [164, 'd'], [226, 'u'], [284, 'p']];
+      [70, 126, 182].forEach((yy, row) => {
+        g.fillStyle = '#6b4a2c'; g.fillRect(24, yy + 26, W - 48, 5);
+        potsDraw.forEach((pd, i) => {
+          const x = pd[0] + (row % 2) * 12, k = ['j', 'g', 'd', 'u', 'p'][(i + row) % 5];
+          g.fillStyle = k === 'u' ? '#c0623e' : '#d9b183';
+          if (k === 'g') { g.beginPath(); g.moveTo(x - 9, yy - 14); g.lineTo(x + 9, yy - 14); g.lineTo(x + 4, yy + 24); g.lineTo(x - 4, yy + 24); g.fill(); }
+          else if (k === 'd') { g.beginPath(); g.ellipse(x, yy - 10, 17, 5, 0, 0, 7); g.fill(); g.fillRect(x - 2, yy - 6, 4, 26); }
+          else { g.beginPath(); g.ellipse(x, yy + 8, k === 'p' ? 13 : 16, k === 'p' ? 12 : 16, 0, 0, 7); g.fill(); g.fillRect(x - 5, yy - 12, 10, 8); }
+        });
+      });
+      g.fillStyle = '#b98558'; rr(g, 130, 224, 64, 9, 3); g.fill();
+      g.fillStyle = '#efe6d2'; g.beginPath(); g.arc(162, 208, 6, 0, 7); g.fill();
+      g.fillStyle = '#c9b68e'; for (let i = 0; i < 7; i++) g.fillRect(228 + i * 6, 190 - i * 9, 4, 4);
     } else {
       const grd = g.createLinearGradient(0, 0, 0, H);
       grd.addColorStop(0, '#123642'); grd.addColorStop(1, '#0d2733');
@@ -1229,6 +1546,7 @@ window.IVC = window.IVC || {};
     cv.addEventListener('pointerleave', release);
     window.addEventListener('keydown', e => {
       if (!current || !current.key) return;
+      if (activeId === 'pots' && (e.key === ' ' || e.key.indexOf('Arrow') === 0)) e.preventDefault();
       current.key(e.key.toLowerCase());
     });
     const back = document.getElementById('gameBack');

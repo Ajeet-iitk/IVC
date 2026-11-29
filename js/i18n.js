@@ -105,7 +105,7 @@ window.IVC = window.IVC || {};
 
     /* games */
     games_eyebrow: { en: 'PLAY THE BRONZE AGE', hi: 'कांस्य युग खेलिए', hing: 'BRONZE AGE KHELO' },
-    games_title: { en: 'Five games. One lost civilisation.', hi: 'पाँच खेल। एक खोई सभ्यता।', hing: 'Paanch games. Ek lost civilisation.' },
+    games_title: { en: 'Six games. One lost civilisation.', hi: 'छह खेल। एक खोई सभ्यता।', hing: 'Chhe games. Ek lost civilisation.' },
     games_sub: {
       en: 'Every mechanic is borrowed from something the Harappans actually did: seals, drains, binary weights, the Lothal–Meluhha trade and the slow work of excavation.',
       hi: 'हर तंत्र हड़प्पावासियों के वास्तविक काम से लिया गया है: मुहरें, नालियाँ, द्विआधारी बाट, लोथल–मेलुहा व्यापार और उत्खनन का धीमा काम।',
