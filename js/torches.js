@@ -27,7 +27,7 @@ window.IVC = window.IVC || {};
   }
 
   // torches are part of the page (they scroll with it): down both edges, plus a pair flanking each big frame
-  const FRAMES = ['.pixel-frame', '.map-frame', '.game-canvas-wrap', '.museum-stage', '.valley-stage', '.site-footer', '.city-grid', '.explore-grid', '.fact-card', '.codex-grid', '.settings-list', '.game-grid', '.decline-grid', '.museum-shell', '.page-head'];
+  const FRAMES = ['.pixel-frame', '.map-frame', '.game-canvas-wrap', '.museum-stage', '.valley-stage', '.site-footer'];
   let io = null;
   function watch(el) {
     if (!('IntersectionObserver' in window)) return;
@@ -36,7 +36,7 @@ window.IVC = window.IVC || {};
   }
   function layout() {
     const h = Math.max(document.documentElement.scrollHeight, window.innerHeight), w = window.innerWidth;
-    const phone = w < 640, gap = phone ? 620 : 300, sy = window.scrollY, sx = window.scrollX;
+    const phone = w < 640, gap = phone ? 700 : 420, sy = window.scrollY, sx = window.scrollX;
     const spots = [];
     const n = Math.max(2, Math.min(22, Math.floor((h - 160) / gap)));
     for (let i = 0; i < n; i++) spots.push({ side: i % 2 ? 'r' : 'l', y: Math.min(170 + i * gap + ((i * 53) % 90), h - 40), s: SIZES[i % SIZES.length], tilt: 5 + (i * 7) % 5, keep: i % 2 === 0 });
@@ -47,7 +47,7 @@ window.IVC = window.IVC || {};
         const r = f.getBoundingClientRect();
         if (r.width < 200 || r.bottom < -4000) return;
         const top = r.top + sy + Math.min(120, r.height * 0.3);
-        const rows = r.height > 900 ? 3 : r.height > 420 ? 2 : 1;                 // tall blocks get a torch every ~400px
+        const rows = r.height > 900 ? 2 : 1;                 // tall blocks get a torch every ~400px
         for (let k = 0; k < rows; k++) {
           const yy = top + 70 + k * Math.max(320, (r.height - 200) / Math.max(1, rows - 1) * (rows > 1 ? 1 : 0));
           if (yy > r.bottom + sy + 20) break;
