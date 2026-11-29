@@ -21,6 +21,7 @@ window.IVC = window.IVC || {};
   let gaitAmp = 2;
   let holes = [], soil = [];
   let sleeping = false, houseEl = null, nextSnore = 3;
+  let lastSX = 0, lastSY = 0, scrollSlow = 0;
   let act = null, actCool = 4, wander = null;
   let lastFar = false, sparks = [], streak = 0, lastFetch = 0, resting = false, nextPant = 4, nextWhine = 9;
   let task = null, stick = null, carrying = false, pressTimer = null, pressPos = null, hinted = false;
@@ -225,8 +226,23 @@ window.IVC = window.IVC || {};
     }
   }
 
+  function onScroll() {
+    const sx = window.scrollX || 0, sy = window.scrollY || 0, dx = sx - lastSX, dy = sy - lastSY;
+    lastSX = sx; lastSY = sy;
+    if (!enabled() || sleeping || (!dx && !dy) || document.body.classList.contains('in-city')) return;
+    const mv = o => { if (o) { if (o.x !== undefined) o.x -= dx; if (o.y !== undefined) o.y -= dy; } };
+    mv(pet);
+    pet.x = Math.max(-40, Math.min(W + 40, pet.x)); pet.y = Math.max(-60, Math.min(H + 60, pet.y));
+    holes.forEach(mv); soil.forEach(mv); gems.forEach(mv); dust.forEach(mv); hearts.forEach(mv); sparks.forEach(mv);
+    if (stick) { stick.x -= dx; stick.y -= dy; stick.fx -= dx; stick.fy -= dy; stick.tx -= dx; stick.ty -= dy; }
+    if (task && (task.type === 'dig')) { task.x -= dx; task.y -= dy; if (task.hole) { task.hole.x -= dx; task.hole.y -= dy; } }
+    if (wander) { wander.x -= dx; wander.y -= dy; }
+    scrollSlow = 3.2;                                   // after a scroll he walks, he does not run
+  }
+
   function tick(dt) {
     if (!enabled()) return;
+    if (scrollSlow > 0) scrollSlow -= dt;
     if (sleeping) {                                   // curled up inside the house: only the particles keep moving
       nextSnore -= dt;
       if (nextSnore <= 0) { nextSnore = 4 + Math.random() * 3; play('snore'); }
@@ -265,7 +281,7 @@ window.IVC = window.IVC || {};
     if (pet.chasing && dist < 14) pet.chasing = false;
     pet.react = Math.max(0, (pet.react || 0) - dt);
     // one steady pace, however far away the cursor is (a pup trots; it does not turbo-charge to catch up)
-    const gait = (wander && !task) ? 105 : sprint ? 640 : 380;
+    const gait = (wander && !task) ? 105 : sprint ? 640 : scrollSlow > 0 ? 150 : 380;
     let want = (pet.chasing && !pet.react) ? Math.min(gait * k0, Math.max(0, dist - 12) * 3.6) : 0;
     const ux = dist > 0.001 ? dx / dist : 0, uy = dist > 0.001 ? dy / dist : 0;
     const dvx = ux * want - pet.vx, dvy = uy * want - pet.vy;
@@ -828,6 +844,8 @@ window.IVC = window.IVC || {};
     initialized = true;
     makeCanvas();
     document.addEventListener('pointermove', onMove, { passive: true });
+    lastSX = window.scrollX || 0; lastSY = window.scrollY || 0;
+    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('pointerdown', onDown, { passive: true });
     const cancelPress = () => { clearTimeout(pressTimer); pressPos = null; };
     document.addEventListener('pointerup', cancelPress, { passive: true });
