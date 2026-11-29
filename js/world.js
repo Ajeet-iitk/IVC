@@ -1324,7 +1324,7 @@ window.IVC = window.IVC || {};
     px(g, X - 9, Y - 7, 18, 6, P.stone2);
     px(g, X - 8, Y - 8, 16, 2, P.stone);
     const bob = Math.sin(state.t * 2 + e.x) * 2;
-    const art = PX.artefact(a.art, 40);
+    const art = PX.artefact(a.art, 40, true);
     g.drawImage(art, Math.round(X - 20), Math.round(Y - 46 + bob), 40, 40);
     if (a.egg && !found && IVC.Settings.get('hints')) {
       const d = Math.hypot(e.x - state.player.x, e.y - state.player.y);
@@ -1518,9 +1518,13 @@ window.IVC = window.IVC || {};
     body.textContent = IVC.i18n.tr(ref.body);
     source.textContent = ref.source || '';
 
-    thumb.innerHTML = '';
+    thumb.innerHTML = '<span class="art-rays"></span><span class="art-halo"></span><span class="art-dust"></span><span class="art-dust d2"></span><span class="art-dust d3"></span>';
     const art = PX.artefact(artFor(ref, e.kind), 112);
+    art.className = 'art-float';
     thumb.appendChild(art);
+    const ped = document.createElement('span'); ped.className = 'art-ped'; thumb.appendChild(ped);
+    panel.classList.toggle('is-egg', !!ref.egg);
+    panel.classList.remove('pop'); void panel.offsetWidth; panel.classList.add('pop');
 
     let isNew = false;
     if (ref.egg) {

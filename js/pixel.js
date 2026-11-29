@@ -701,15 +701,86 @@ window.IVC = window.IVC || {};
     }
   }
 
-  function artefact(type, size) {
+  /* Every artefact is drawn on a 96 grid, then given the same finishing pass:
+     a dark outline, lit top-left rim and shaded bottom-right edge, kiln-grain speckle,
+     a soft top-to-bottom sheen and a contact shadow — so they read as objects, not flat icons. */
+  function finishArt(src, type) {
+    const S = src.width;
+    // small objects are enlarged (nearest-neighbour, so pixels stay crisp) to fill their frame
+    {
+      const q = src.getContext('2d').getImageData(0, 0, S, S).data;
+      let x0 = S, y0 = S, x1 = -1, y1 = -1;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (q[(y * S + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, m = Math.max(bw, bh);
+      const f = x1 < 0 ? 1 : m < 44 ? 2 : m < 60 ? 1.5 : 1;
+      if (f > 1) {
+        const sc = canvas(S, S), c2 = sc.getContext('2d');
+        c2.imageSmoothingEnabled = false;
+        c2.drawImage(src, x0, y0, bw, bh, Math.round(S / 2 - bw * f / 2), Math.round(S - 13 - bh * f), Math.round(bw * f), Math.round(bh * f));
+        src = sc;
+      }
+    }
+    const sctx = src.getContext('2d');
+    const id = sctx.getImageData(0, 0, S, S), d = id.data;
+    const res = new Uint8ClampedArray(d.length);
+    res.set(d);
+    const A = (x, y) => (x < 0 || y < 0 || x >= S || y >= S) ? 0 : d[(y * S + x) * 4 + 3];
+    let seed = 0;
+    for (let i = 0; i < type.length; i++) seed = (seed * 31 + type.charCodeAt(i)) >>> 0;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, a = d[i + 3];
+      if (a > 40) {
+        const n = A(x, y - 1) < 40, w = A(x - 1, y) < 40, so = A(x, y + 1) < 40, e = A(x + 1, y) < 40;
+        let k = 1, add = 0;
+        if (so || e) k = 0.62;                       // shaded edge
+        else if (n || w) add = 34;                   // lit rim
+        else {
+          const r = rnd();                           // grain
+          if (r < 0.09) add = 11; else if (r > 0.93) k = 0.9;
+        }
+        res[i] = Math.min(255, d[i] * k + add); res[i + 1] = Math.min(255, d[i + 1] * k + add); res[i + 2] = Math.min(255, d[i + 2] * k + add);
+      } else if (A(x - 1, y) > 40 || A(x + 1, y) > 40 || A(x, y - 1) > 40 || A(x, y + 1) > 40) {
+        res[i] = 38; res[i + 1] = 22; res[i + 2] = 14; res[i + 3] = 215;          // outline
+      }
+    }
+    const tmp = canvas(S, S), t = tmp.getContext('2d');
+    t.putImageData(new ImageData(res, S, S), 0, 0);
+    t.globalCompositeOperation = 'source-atop';
+    const gr = t.createLinearGradient(0, 0, 0, S);
+    gr.addColorStop(0, 'rgba(255,248,230,.16)'); gr.addColorStop(0.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(25,10,4,.22)');
+    t.fillStyle = gr; t.fillRect(0, 0, S, S);
+    const sh = t.createLinearGradient(0, 0, S, S);
+    sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,.12)'); sh.addColorStop(0.65, 'rgba(255,255,255,0)');
+    t.fillStyle = sh; t.fillRect(0, 0, S, S);
+    const out = canvas(S, S), o = out.getContext('2d');
+    o.fillStyle = 'rgba(30,16,8,.30)';
+    o.beginPath(); o.ellipse(S / 2, S - 8, S * 0.3, 4.2, 0, 0, Math.PI * 2); o.fill();
+    o.fillStyle = 'rgba(30,16,8,.18)';
+    o.beginPath(); o.ellipse(S / 2, S - 8, S * 0.38, 5.6, 0, 0, Math.PI * 2); o.fill();
+    o.drawImage(tmp, 0, 0);
+    return out;
+  }
+
+  const artCache = {};
+  function artefact(type, size, shared) {
     size = size || 96;
-    const c = canvas(size, size), g = c.getContext('2d');
-    const s = size / 96;
-    g.scale(s, s);
-    g.imageSmoothingEnabled = false;
-    const fn = ART[type] || ART['unicorn-seal'];
-    fn(g);
-    return c;
+    const key = type + ':' + size;
+    if (!artCache[key]) {
+      const base = canvas(96, 96), bg = base.getContext('2d');
+      bg.imageSmoothingEnabled = false;
+      (ART[type] || ART['unicorn-seal'])(bg);
+      const fin = finishArt(base, type);
+      const c = canvas(size, size), g = c.getContext('2d');
+      g.imageSmoothingEnabled = size < 96;           // clean downsample, crisp upsample
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(fin, 0, 0, size, size);
+      artCache[key] = c;
+    }
+    if (shared) return artCache[key];
+    const copy = canvas(size, size);
+    copy.getContext('2d').drawImage(artCache[key], 0, 0);
+    return copy;
   }
 
   /* ───────────── PEOPLE ───────────── */
