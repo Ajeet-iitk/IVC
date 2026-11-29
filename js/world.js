@@ -259,6 +259,15 @@ window.IVC = window.IVC || {};
     (city.npcs || []).forEach(n => clearSpot(n.x, n.y));
     (city.animals || []).forEach(a => clearSpot(a.x, a.y));
     if (city.spawn) clearSpot(city.spawn.x, city.spawn.y, 2);
+    {
+      const spots = [];
+      (city.artifacts || []).concat(city.npcs || [], city.animals || []).forEach(o => spots.push([o.x - 1, o.y - 1, 3, 3]));
+      if (city.spawn) spots.push([city.spawn.x - 2, city.spawn.y - 2, 5, 5]);
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i], bx = b.x / TILE, by = b.y / TILE, bw = b.w / TILE, bh = b.h / TILE;
+        if (spots.some(q => bx < q[0] + q[2] && bx + bw > q[0] && by < q[1] + q[3] && by + bh > q[1])) boxes.splice(i, 1);
+      }
+    }
 
     function clearSpot(tx, ty, rad) {
       rad = rad || 1;
@@ -960,11 +969,24 @@ window.IVC = window.IVC || {};
     const wco = Math.cos(state.view.th), wsi = Math.sin(state.view.th);
     const wdx = dx * wco + dy * wsi, wdy = -dx * wsi + dy * wco;
     const speed = (IVC.Settings.get('fastTravel') && (K['shift'] || K['shiftleft'])) ? 118 : 72;
+    if (!canWalk(p.x, p.y)) {                       // somehow inside a solid tile: step out instead of freezing
+      const f = nearestFree(p.x, p.y);
+      if (f) { p.x = f.x; p.y = f.y; }
+    }
     if (moving) {
       const nx = p.x + wdx * speed * dt;
       const ny = p.y + wdy * speed * dt;
+      const bx0 = p.x, by0 = p.y;
       if (canWalk(nx, p.y)) p.x = nx;
       if (canWalk(p.x, ny)) p.y = ny;
+      if (p.x === bx0 && p.y === by0 && canWalk(nx, ny)) { p.x = nx; p.y = ny; }
+      // pinned against a corner? slide along the obstacle along whichever axis is free
+      if (p.x === bx0 && p.y === by0) {
+        const sl = speed * dt * 0.8;
+        const tries = [[sl, 0], [-sl, 0], [0, sl], [0, -sl]];
+        tries.sort((a, b) => (b[0] * wdx + b[1] * wdy) - (a[0] * wdx + a[1] * wdy));
+        for (const t2 of tries) { if ((t2[0] * wdx + t2[1] * wdy) > -0.01 && canWalk(p.x + t2[0], p.y + t2[1])) { p.x += t2[0]; p.y += t2[1]; break; } }
+      }
       if (Math.abs(dx) > Math.abs(dy)) p.dir = dx > 0 ? 'right' : 'left';
       else p.dir = dy > 0 ? 'down' : 'up';
       p.dist += speed * dt;
@@ -1037,6 +1059,17 @@ window.IVC = window.IVC || {};
     state.particles = state.particles.filter(pt => pt.a > 0);
 
     drawMini();
+  }
+
+  // nearest walkable point (spiral search); used to free the player if it ever ends up inside something solid
+  function nearestFree(x, y, maxR) {
+    for (let r = 2; r <= (maxR || 96); r += 3) {
+      for (let k = 0; k < 20; k++) {
+        const a = k / 20 * Math.PI * 2, px2 = x + Math.cos(a) * r, py2 = y + Math.sin(a) * r;
+        if (canWalk(px2, py2)) return { x: px2, y: py2 };
+      }
+    }
+    return null;
   }
 
   function canWalk(x, y) {
