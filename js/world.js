@@ -648,7 +648,7 @@ window.IVC = window.IVC || {};
     c.react = Math.max(0, c.react - dt);
     let want = 0;
     if (c.chasing && !c.react && (!c.resting || c.wander)) {
-      const gait = c.wander ? 30 : d > 130 ? 125 : d > 64 ? 82 : 46;
+      const gait = c.wander ? 30 : 90;          // one steady pace
       want = Math.min(gait, Math.max(0, d - goal) * 3.2);
     }
     const ux = d > 0.001 ? (tx - c.x) / d : 0, uy = d > 0.001 ? (ty - c.y) / d : 0;

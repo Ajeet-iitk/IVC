@@ -230,7 +230,7 @@ window.IVC = window.IVC || {};
     const dx = targetX - pet.x, dy = targetY - pet.y;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > 900) {
+    if (dist > 1800) {
       pet.x = targetX - 40; pet.y = targetY;
       pet.vx = 0; pet.vy = 0;
     }
@@ -240,14 +240,15 @@ window.IVC = window.IVC || {};
     if (!pet.chasing && dist > ((task || wander) ? 18 : 44)) { pet.chasing = true; pet.react = sprint ? 0.03 : 0.16 + Math.random() * 0.1; }
     if (pet.chasing && dist < 14) pet.chasing = false;
     pet.react = Math.max(0, (pet.react || 0) - dt);
-    const gait = (wander && !task) ? 105 : sprint ? 880 : dist > 380 ? 620 : dist > 160 ? 360 : 170;      // walk / trot / run
+    // one steady pace, however far away the cursor is (a pup trots; it does not turbo-charge to catch up)
+    const gait = (wander && !task) ? 105 : sprint ? 640 : 380;
     let want = (pet.chasing && !pet.react) ? Math.min(gait * k0, Math.max(0, dist - 12) * 3.6) : 0;
     const ux = dist > 0.001 ? dx / dist : 0, uy = dist > 0.001 ? dy / dist : 0;
     const dvx = ux * want - pet.vx, dvy = uy * want - pet.vy;
     const dvl = Math.hypot(dvx, dvy);
     const curSp = Math.hypot(pet.vx, pet.vy);
     // paws grip better when slowing than when starting
-    const accel = (want > curSp ? (sprint ? 2600 : 760) : 1500) * k0;
+    const accel = (want > curSp ? (sprint ? 1500 : 760) : 1500) * k0;
     const stepv = Math.min(dvl, accel * dt);
     if (dvl > 0.0001) { pet.vx += dvx / dvl * stepv; pet.vy += dvy / dvl * stepv; }
     pet.x += pet.vx * dt;
