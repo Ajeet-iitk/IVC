@@ -1559,3 +1559,17 @@ body.reduce-motion .art-float,body.reduce-motion .art-rays,body.reduce-motion .a
 [data-theme="night"] .info-panel{background:radial-gradient(130% 70% at 0% 0%,color-mix(in srgb,var(--brick-a) 16%,transparent),transparent 60%),#0f1829}
 [data-theme="night"] .info-thumb{background:radial-gradient(70% 90% at 50% 70%,rgba(240,201,106,.22),transparent 70%),linear-gradient(180deg,#16233a,#0d1524)}
 @media (max-width:640px){.info-thumb{height:112px}.info-thumb canvas{max-height:96px}.art-rays{width:200px;height:200px;margin:-100px 0 0 -100px}}
+
+/* ═══ MAP — a lit, framed relief table ═══ */
+.map-frame{position:relative;border-radius:4px;overflow:hidden;
+  box-shadow:0 0 0 3px var(--line),0 0 0 7px color-mix(in srgb,var(--brick-a) 55%,transparent),12px 14px 0 var(--hard),inset 0 0 40px rgba(0,0,0,.4);
+  animation:mapIn .7s cubic-bezier(.2,.8,.3,1) both}
+@keyframes mapIn{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+.map-frame::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 100% at 50% 40%,transparent 55%,rgba(5,18,24,.5)),linear-gradient(115deg,transparent 42%,rgba(255,255,255,.07) 50%,transparent 58%);
+  background-size:100% 100%,260% 100%;animation:mapSheen 9s linear infinite}
+@keyframes mapSheen{from{background-position:0 0,160% 0}to{background-position:0 0,-100% 0}}
+.map-panel,.map-legend{animation:fadeUp .6s ease both .25s}
+.map-panel{border-radius:2px;position:relative}
+.map-panel::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:var(--brick-course);background-size:34px 100%,100% 100%}
+body.reduce-motion .map-frame,body.reduce-motion .map-frame::after,body.reduce-motion .map-panel,body.reduce-motion .map-legend{animation:none}
