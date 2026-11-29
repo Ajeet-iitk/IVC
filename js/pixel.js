@@ -767,7 +767,7 @@ window.IVC = window.IVC || {};
     size = size || 96;
     const key = type + ':' + size;
     if (!artCache[key]) {
-      const base = canvas(96, 96), bg = base.getContext('2d');
+      const base = canvas(96, 96), bg = base.getContext('2d', { willReadFrequently: true });
       bg.imageSmoothingEnabled = false;
       (ART[type] || ART['unicorn-seal'])(bg);
       const fin = finishArt(base, type);
