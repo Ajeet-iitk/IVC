@@ -1962,10 +1962,10 @@ main,.screen,.hero,.section-wrap,.site-footer{overflow-x:clip}
 .torch{
   position:absolute;top:var(--y,300px);width:40px;height:150px;z-index:35;pointer-events:none;
   transform:translateY(-100%) rotate(var(--tilt,0deg)) scale(var(--s,.8));transform-origin:50% 100%;
-  opacity:.34;filter:saturate(.55) brightness(.9);transition:opacity 1.2s ease,filter 1.2s ease;
+  opacity:.26;transition:opacity 1.2s ease;
 }
 .torch-l{left:-6px}.torch-r{right:-6px}
-[data-theme="night"] .torch{opacity:1;filter:none}
+[data-theme="night"] .torch{opacity:1}
 body.in-city .torch,body.in-city .fire-veil,body.in-game .torch,body.in-game .fire-veil{display:none}
 
 /* the wooden pole: grain, knots and a charred, rope-bound head */
@@ -2112,3 +2112,22 @@ body.reduce-motion .t-flame .f,body.reduce-motion .t-ember,body.reduce-motion .t
 /* torches: small, leaning inwards, set into the page */
 .t-glow{width:300px;height:300px;margin-left:-150px;bottom:112px}
 @media (max-width:640px){.torch{--s:.6}.t-glow{width:220px;height:220px;margin-left:-110px}}
+
+/* ═══ PERFORMANCE ═══ */
+/* torches that are off-screen stop animating and drop their glow; the veil no longer flickers full-screen */
+.torch.idle *{animation-play-state:paused!important}
+.torch.idle .t-glow{display:none}
+.fire-veil.on{animation:none}
+.torch-a{left:auto}
+.t-ember.e3,.t-ember.e4{display:none}
+.t-flame .f4{display:none}
+/* the grain overlay and the heavy repeating contour gradients are gone: the texture lives in the cheap tiled background */
+.grain,.scanlines{display:none!important}
+body{background-image:var(--tx-grain),var(--tx-brick),var(--tx-dots),radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--gold) 16%,transparent),transparent 70%),radial-gradient(900px 500px at -10% 20%,color-mix(in srgb,var(--accent-2) 10%,transparent),transparent 70%);
+  background-size:240px 240px,112px 56px,180px 180px,auto,auto;background-repeat:repeat,repeat,repeat,no-repeat,no-repeat;background-position:0 0,0 0,0 0,0 0,0 0;background-color:var(--bg)}
+[data-theme="night"] body{background-image:var(--tx-grain),var(--tx-brick),var(--tx-dots),radial-gradient(900px 480px at 85% -8%,rgba(255,170,90,.08),transparent 65%),linear-gradient(180deg,#060a13 0%,#0a0f1c 45%,#0d1220 100%);
+  background-size:240px 240px,112px 56px,180px 180px,auto,auto;background-repeat:repeat,repeat,repeat,no-repeat,no-repeat;background-position:0 0,0 0,0 0,0 0,0 0}
+/* decorative layers that cost a lot and say little */
+.hero::after{display:none}
+.site-footer .fa-far{animation-duration:260s}
+@media (max-width:900px){.torch .t-glow{display:none}.torch.lit .t-flame{filter:none}}

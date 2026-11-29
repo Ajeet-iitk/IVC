@@ -394,7 +394,7 @@ window.IVC = window.IVC || {};
   function loop(now) {
     if (!state.ready) return;
     state.raf = requestAnimationFrame(loop);
-    if (document.hidden || now - lastDraw < 30) return;
+    if (document.hidden || now - lastDraw < 52) return;
     lastDraw = now;
     state.t = now / 1000;
     draw();

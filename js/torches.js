@@ -26,18 +26,38 @@ window.IVC = window.IVC || {};
     return el;
   }
 
-  // torches are part of the page (they scroll with it), set at different heights down both edges and leaning inwards
+  // torches are part of the page (they scroll with it): down both edges, plus a pair flanking each big frame
+  const FRAMES = ['.pixel-frame', '.map-frame', '.game-canvas-wrap', '.museum-stage', '.valley-stage', '.site-footer'];
+  let io = null;
+  function watch(el) {
+    if (!('IntersectionObserver' in window)) return;
+    if (!io) io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('idle', !e.isIntersecting)), { rootMargin: '160px' });
+    io.observe(el);
+  }
   function layout() {
-    const h = Math.max(document.documentElement.scrollHeight, window.innerHeight);
-    const phone = window.innerWidth < 640, gap = phone ? 640 : 470;
-    const n = Math.max(2, Math.min(18, Math.floor((h - 160) / gap)));
-    while (els.length < n) { const el = makeTorch(); if (isNight()) { el.classList.add('lit'); } els.push(el); }
-    while (els.length > n) { const el = els.pop(); el.remove(); }
+    const h = Math.max(document.documentElement.scrollHeight, window.innerHeight), w = window.innerWidth;
+    const phone = w < 640, gap = phone ? 700 : 380, sy = window.scrollY, sx = window.scrollX;
+    const spots = [];
+    const n = Math.max(2, Math.min(22, Math.floor((h - 160) / gap)));
+    for (let i = 0; i < n; i++) spots.push({ side: i % 2 ? 'r' : 'l', y: Math.min(170 + i * gap + ((i * 53) % 90), h - 40), s: SIZES[i % SIZES.length], tilt: 5 + (i * 7) % 5, keep: i % 2 === 0 });
+    if (!phone) {                                                           // flame pairs beside the frames that need light
+      FRAMES.forEach(sel => {
+        const f = document.querySelector(sel);
+        if (!f || !f.offsetParent) return;
+        const r = f.getBoundingClientRect();
+        if (r.width < 200 || r.bottom < -4000) return;
+        const top = r.top + sy + Math.min(120, r.height * 0.3);
+        if (r.left > 44) spots.push({ side: 'l', x: r.left + sx - 20, y: top + 70, s: 0.78, tilt: 7, keep: false });
+        if (w - r.right > 44) spots.push({ side: 'r', x: r.right + sx - 20, y: top + 70, s: 0.78, tilt: 7, keep: false });
+      });
+    }
+    const cap = Math.min(spots.length, 30);
+    while (els.length < cap) { const el = makeTorch(); if (isNight()) el.classList.add('lit'); els.push(el); watch(el); }
+    while (els.length > cap) { const el = els.pop(); if (io) io.unobserve(el); el.remove(); }
     els.forEach((el, i) => {
-      const side = i % 2 ? 'r' : 'l', s = SIZES[i % SIZES.length], tilt = 5 + (i * 7) % 5;     // 5–9 degrees
-      const base = 170 + i * gap + ((i * 53) % 90);
-      el.className = 'torch torch-' + side + (i % 2 === 0 ? ' keep-m' : '') + (el.classList.contains('lit') ? ' lit' : '') + (el.classList.contains('out') ? ' out' : '');
-      el.style.cssText = '--y:' + Math.min(base, h - 40) + 'px;--s:' + s + ';--tilt:' + (side === 'l' ? tilt : -tilt) + 'deg;--d:' + (i * 0.37).toFixed(2) + 's';
+      const c = spots[i], lit = el.classList.contains('lit'), out = el.classList.contains('out'), idle = el.classList.contains('idle');
+      el.className = 'torch torch-' + c.side + (c.x !== undefined ? ' torch-a' : '') + (c.keep ? ' keep-m' : '') + (lit ? ' lit' : '') + (out ? ' out' : '') + (idle ? ' idle' : '');
+      el.style.cssText = '--y:' + Math.round(c.y) + 'px;--s:' + c.s + ';--tilt:' + (c.side === 'l' ? c.tilt : -c.tilt) + 'deg;--d:' + ((i * 0.37) % 2.5).toFixed(2) + 's' + (c.x !== undefined ? ';left:' + Math.round(c.x) + 'px;right:auto' : '');
     });
     lastH = h;
   }

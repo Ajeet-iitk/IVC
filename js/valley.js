@@ -302,7 +302,7 @@ window.IVC = window.IVC || {};
     raf = requestAnimationFrame(loop);
     if (document.hidden || !visible) return;
     const dt = Math.min(0.06, (now - last) / 1000 || 0.016);
-    if (now - last < 30) return;                               // ~30 fps is plenty for a diorama
+    if (now - last < 45) return;                               // ~30 fps is plenty for a diorama
     last = now;
     update(dt);
     draw();

@@ -767,7 +767,7 @@ window.IVC = window.IVC || {};
     tick(dt);
     // a resting pup needs far fewer repaints
     const calm = !task && !pet.moving && !holes.length && !soil.length && !dust.length && !hearts.length && !gems.length && !sparks.length && !pet.say && !(act && act.type !== 'lie');
-    if (!calm || now - (loop.lastPaint || 0) > 70) { loop.lastPaint = now; paint(); }
+    if (!calm || now - (loop.lastPaint || 0) > 120) { loop.lastPaint = now; paint(); }
     raf = requestAnimationFrame(loop);
   }
 

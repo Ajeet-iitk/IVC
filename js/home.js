@@ -335,7 +335,7 @@ window.IVC = window.IVC || {};
     heroLast = now;
     heroT += dt;
     const reduce = document.body.classList.contains('reduce-motion');
-    if (now - heroDrawn >= (reduce ? 120 : 40)) { heroDrawn = now; drawHero(); }   // ~25 fps
+    if (now - heroDrawn >= (reduce ? 150 : 58)) { heroDrawn = now; drawHero(); }   // ~25 fps
     heroRaf = requestAnimationFrame(heroLoop);
   }
 
@@ -377,7 +377,7 @@ window.IVC = window.IVC || {};
     const live = Array.from(thumbs).filter(t => t.visible);
     if (!live.length) return;
     const reduce = document.body.classList.contains('reduce-motion');
-    if (!reduce && now - thumbLast >= 50) {             // ~20 fps, visible cards only
+    if (!reduce && now - thumbLast >= 85) {             // ~20 fps, visible cards only
       thumbLast = now;
       const sec = now / 1000;
       live.forEach(t => paintThumb(t, sec));
