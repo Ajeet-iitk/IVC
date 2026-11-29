@@ -335,7 +335,7 @@ window.IVC = window.IVC || {};
     heroLast = now;
     heroT += dt;
     const reduce = document.body.classList.contains('reduce-motion');
-    if (now - heroDrawn >= (reduce ? 150 : 58)) { heroDrawn = now; drawHero(); }   // ~25 fps
+    if (now - heroDrawn >= (reduce ? 160 : 76)) { heroDrawn = now; drawHero(); }   // ~25 fps
     heroRaf = requestAnimationFrame(heroLoop);
   }
 

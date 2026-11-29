@@ -761,12 +761,14 @@ window.IVC = window.IVC || {};
 
   function loop(now) {
     if (!active) return;
+    if (loop.calm && now - last < 33) { raf = requestAnimationFrame(loop); return; }        // a resting pup only needs ~30 fps
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now; t += dt;
     if (document.hidden) { raf = requestAnimationFrame(loop); return; }
     tick(dt);
     // a resting pup needs far fewer repaints
     const calm = !task && !pet.moving && !holes.length && !soil.length && !dust.length && !hearts.length && !gems.length && !sparks.length && !pet.say && !(act && act.type !== 'lie');
+    loop.calm = calm;
     if (!calm || now - (loop.lastPaint || 0) > 120) { loop.lastPaint = now; paint(); }
     raf = requestAnimationFrame(loop);
   }

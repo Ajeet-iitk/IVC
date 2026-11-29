@@ -181,7 +181,7 @@ window.IVC = window.IVC || {};
 
     // terrain stipple
     const r = rng(77);
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 380; i++) {
       const x = r() * W, y = r() * H;
       g.fillStyle = r() < .5 ? 'rgba(120,90,54,.10)' : 'rgba(240,220,180,.10)';
       g.fillRect(x, y, 2, 2);
