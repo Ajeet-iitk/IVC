@@ -272,6 +272,30 @@ window.IVC = window.IVC || {};
     });
   }
 
+  // the puppy's real recorded whimper (assets/audio/puppy-whimper.mp3); falls back to a synthesised one
+  let whimperEl = null, whimperUntil = 0, whimperFade = null;
+  function synthWhine() { blip(700, 0.35, 'sine', 0.06, 420); setTimeout(() => blip(560, 0.3, 'sine', 0.05, 340), 260); }
+  function whimper() {
+    const t = performance.now();
+    if (t < whimperUntil) return;                       // never stack whimpers
+    const vol = Math.min(1, (IVC.Settings ? IVC.Settings.get('sfxVol') : 0.65) * 1.15);
+    try {
+      if (!whimperEl) { whimperEl = new Audio('assets/audio/puppy-whimper.mp3'); whimperEl.preload = 'auto'; }
+      clearInterval(whimperFade);
+      whimperEl.currentTime = 0; whimperEl.volume = vol;
+      const pr = whimperEl.play();
+      whimperUntil = t + 3200;
+      if (pr && pr.catch) pr.catch(() => { whimperUntil = 0; synthWhine(); });
+      // keep it to a short, soft phrase: fade out after ~2.4 s
+      const t0 = performance.now();
+      whimperFade = setInterval(() => {
+        const e = (performance.now() - t0) / 1000;
+        if (e > 2.4) { whimperEl.volume = Math.max(0, vol * (1 - (e - 2.4) / 0.6)); }
+        if (e > 3.0 || whimperEl.ended) { clearInterval(whimperFade); whimperEl.pause(); }
+      }, 60);
+    } catch (e) { synthWhine(); }
+  }
+
   const SFX = {
     click: () => blip(760, 0.05, 'square', 0.10, 520),
     tap: () => blip(520, 0.045, 'square', 0.07, 420),
@@ -294,7 +318,7 @@ window.IVC = window.IVC || {};
     yap: () => { blip(380, 0.07, 'sawtooth', 0.09, 300); setTimeout(() => blip(420, 0.08, 'sawtooth', 0.08, 320), 110); },
     happy: () => { [0, 100, 200].forEach((d, i) => setTimeout(() => blip(480 + i * 90, 0.07, 'square', 0.07, 640 + i * 90), d)); },
     pant: () => { noiseHit(0.09, 2600, 1.2, 0.04); setTimeout(() => noiseHit(0.09, 2400, 1.2, 0.035), 200); setTimeout(() => noiseHit(0.09, 2600, 1.2, 0.03), 400); },
-    whine: () => { blip(700, 0.35, 'sine', 0.06, 420); setTimeout(() => blip(560, 0.3, 'sine', 0.05, 340), 260); },
+    whine: () => whimper(),
     sniff: () => { noiseHit(0.1, 3000, 1.5, 0.05); setTimeout(() => noiseHit(0.08, 3400, 1.5, 0.04), 130); },
     jcb: () => { noiseHit(0.5, 260, 0.9, 0.12); blip(70, 0.4, 'sawtooth', 0.05, 52); },
     camera: () => { noiseHit(0.05, 4000, 1.5, 0.08); blip(1500, 0.04, 'square', 0.05, 900); },
