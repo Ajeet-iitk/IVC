@@ -1929,3 +1929,29 @@ body.reduce-motion .pup-house{animation:none}
   #petFarBtn{left:auto;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));width:44px;height:44px}
   .pup-house{left:10px;bottom:calc(76px + env(safe-area-inset-bottom))}
 }
+
+/* ═══ NO SIDEWAYS SCROLL: decorative layers must never widen the page ═══ */
+html,body{overflow-x:clip;max-width:100%}
+main,.screen,.hero,.section-wrap,.site-footer{overflow-x:clip}
+
+/* ═══ MOBILE NAVBAR v3 — logo left, controls pushed to the right edge, matching seal buttons ═══ */
+@media (max-width:900px){
+  .nav-links + .nav-tools,.nav-tools{margin-left:auto}      /* the desktop rule left a gap on the right */
+  .topnav{padding-left:12px;padding-right:12px;gap:10px;background:color-mix(in srgb,var(--panel) 96%,transparent)}
+  .nav-tools{gap:8px}
+  .lang-seg{padding:2px;gap:2px;border-radius:2px;background:color-mix(in srgb,var(--clay) 26%,var(--panel));box-shadow:0 -2px 0 color-mix(in srgb,var(--brick-a) 55%,transparent),0 2px 0 color-mix(in srgb,var(--brick-a) 55%,transparent),-2px 0 0 color-mix(in srgb,var(--brick-a) 55%,transparent),2px 0 0 color-mix(in srgb,var(--brick-a) 55%,transparent);margin:2px}
+  .lang-seg .seg-btn{height:28px;min-width:28px;padding:0 7px;border-radius:2px}
+  .lang-seg .seg-btn.active{background:var(--brick-a);color:#fff6e2}
+  .nav-tools .icon-btn{width:36px;height:36px;min-width:36px;margin:2px;border-radius:2px;color:var(--ink);
+    box-shadow:0 -2px 0 color-mix(in srgb,var(--brick-a) 55%,transparent),0 2px 0 color-mix(in srgb,var(--brick-a) 55%,transparent),-2px 0 0 color-mix(in srgb,var(--brick-a) 55%,transparent),2px 0 0 color-mix(in srgb,var(--brick-a) 55%,transparent)}
+  .nav-tools .icon-btn:active{transform:translateY(1px) scale(.95)}
+  .menu-btn span{background:var(--ink)}
+}
+@media (max-width:480px){
+  .topnav{padding-left:10px;padding-right:10px;gap:8px}
+  .nav-tools{gap:6px}
+  .lang-seg .seg-btn{min-width:25px;padding:0 5px}
+  .nav-tools .icon-btn{width:34px;height:34px;min-width:34px}
+}
+@media (max-width:340px){.brand-text{display:none}}
+@media (max-width:380px) and (min-width:341px){.brand-text{display:flex}}
