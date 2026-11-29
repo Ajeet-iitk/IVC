@@ -1907,3 +1907,13 @@ body.reduce-motion .seal-stamp,body.reduce-motion .seal-stamp::after{animation:n
 @media (max-width:380px){
   .brand-text{display:none}
 }
+
+/* make the puppy house easy to spot: a caption and a hello wiggle */
+.pup-house{height:82px}
+.pup-house svg{height:68px}
+.pup-house .ph-label{position:absolute;left:50%;bottom:0;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-pixel);font-size:6px;letter-spacing:.08em;padding:3px 5px;color:#fff6e2;background:var(--brick-a);border-radius:2px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.pup-house.occupied .ph-label{background:var(--accent-2)}
+.pup-house{animation:houseHello 1.4s ease 2.5s 3}
+@keyframes houseHello{0%,100%{transform:none}20%{transform:translateY(-8px) rotate(-5deg)}40%{transform:translateY(0) rotate(4deg)}60%{transform:translateY(-4px) rotate(-3deg)}}
+body.reduce-motion .pup-house{animation:none}
+@media (max-width:900px){.pup-house{height:70px}.pup-house svg{height:56px}}

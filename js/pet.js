@@ -802,7 +802,7 @@ window.IVC = window.IVC || {};
       '<g class="pup-in"><ellipse cx="36" cy="52" rx="8" ry="5.5" fill="#c98a52"/><circle cx="36" cy="48" r="5" fill="#e3b27b"/><path d="M30 44l-2 7 5-2zM42 44l2 7-5-2z" fill="#9a6335"/><path d="M33 48h2.5M37.5 48H40" stroke="#2a1a10" stroke-width="1.2"/><rect x="35" y="50" width="2" height="1.6" fill="#2a1a10"/></g>' +
       '<rect x="31" y="14" width="10" height="7" rx="1" fill="#f2e4c6"/><circle cx="36" cy="17.5" r="2" fill="#b5623f"/>' +
       '<rect x="28" y="30" width="16" height="2" fill="#6d4a28"/>' +
-      '</svg><span class="zz z1">z</span><span class="zz z2">z</span><span class="zz z3">Z</span>';
+      '</svg><span class="ph-label">PUP HOUSE</span><span class="zz z1">z</span><span class="zz z2">z</span><span class="zz z3">Z</span>';
     document.body.appendChild(houseEl);
     houseEl.addEventListener('click', e => {
       e.stopPropagation();
