@@ -1785,3 +1785,57 @@ body.in-city .topnav.nav-hidden,body.in-game .topnav.nav-hidden{transform:transl
 [data-theme="night"] .fa-boat{filter:brightness(.6)}
 body.reduce-motion .fa-far,body.reduce-motion .fa-near,body.reduce-motion .fa-river,body.reduce-motion .fa-boat,body.reduce-motion .fa-sun{animation:none}
 @media (max-width:640px){.site-footer{padding-bottom:130px}.fa-sun{width:80px;height:80px}.fa-near{height:70px;background-size:500px 70px}}
+
+/* ═══════════════════════════════════════════════════════════════
+   BACKGROUND TEXTURE — sun-baked clay, mud-brick courses, contour lines
+   (static layers only: no animation, no repaint on scroll)
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --tx-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .27 0 0 0 0 .13 0 0 0 .75 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tx-fiber:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .2 0 0 0 .26 -.05'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --tx-brick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='56' viewBox='0 0 112 56' fill='none' stroke='%238a5a32' stroke-opacity='.10' stroke-width='1.2'%3E%3Cpath d='M0 .6h112M0 28.6h112M28 .6v28M84 .6v28M0 28.6v28M56 28.6v28M112 28.6v28'/%3E%3C/svg%3E");
+  --tx-dots:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%238a5a32' fill-opacity='.10'%3E%3Ccircle cx='14' cy='22' r='1.6'/%3E%3Ccircle cx='96' cy='9' r='1.2'/%3E%3Ccircle cx='150' cy='66' r='1.8'/%3E%3Ccircle cx='52' cy='108' r='1.4'/%3E%3Ccircle cx='128' cy='142' r='1.2'/%3E%3Ccircle cx='28' cy='160' r='1.7'/%3E%3C/g%3E%3C/svg%3E");
+  --tx-contour:repeating-radial-gradient(circle at 100% 0,transparent 0 26px,rgba(138,90,50,.07) 26px 28px);
+  --tx-contour2:repeating-radial-gradient(circle at 0 100%,transparent 0 30px,rgba(138,90,50,.06) 30px 32px);
+}
+body{
+  background:
+    var(--tx-grain),
+    var(--tx-fiber),
+    var(--tx-brick),
+    var(--tx-dots),
+    var(--tx-contour),
+    var(--tx-contour2),
+    radial-gradient(1200px 600px at 85% -10%, color-mix(in srgb, var(--gold) 16%, transparent), transparent 70%),
+    radial-gradient(900px 500px at -10% 20%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%),
+    var(--bg);
+  background-size:240px 240px,420px 420px,112px 56px,180px 180px,900px 900px,900px 900px,auto,auto,auto;
+  background-repeat:repeat,repeat,repeat,repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat;
+  background-position:0 0,0 0,0 0,0 0,right top,left bottom,0 0,0 0,0 0;
+}
+/* night: cooler, quieter clay under the stars */
+[data-theme="night"]{
+  --tx-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .7 0 0 0 0 .62 0 0 0 0 .45 0 0 0 .55 -.14'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --tx-fiber:none;
+  --tx-brick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='56' viewBox='0 0 112 56' fill='none' stroke='%23e6d3a9' stroke-opacity='.055' stroke-width='1.2'%3E%3Cpath d='M0 .6h112M0 28.6h112M28 .6v28M84 .6v28M0 28.6v28M56 28.6v28M112 28.6v28'/%3E%3C/svg%3E");
+  --tx-dots:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23e6d3a9' fill-opacity='.07'%3E%3Ccircle cx='14' cy='22' r='1.4'/%3E%3Ccircle cx='96' cy='9' r='1'/%3E%3Ccircle cx='150' cy='66' r='1.5'/%3E%3Ccircle cx='52' cy='108' r='1.2'/%3E%3Ccircle cx='128' cy='142' r='1'/%3E%3C/g%3E%3C/svg%3E");
+  --tx-contour:repeating-radial-gradient(circle at 100% 0,transparent 0 26px,rgba(230,211,169,.04) 26px 28px);
+  --tx-contour2:repeating-radial-gradient(circle at 0 100%,transparent 0 30px,rgba(230,211,169,.035) 30px 32px);
+}
+[data-theme="night"] body{
+  background:
+    var(--tx-grain),
+    var(--tx-brick),
+    var(--tx-dots),
+    var(--tx-contour),
+    var(--tx-contour2),
+    radial-gradient(900px 480px at 85% -8%,rgba(240,201,106,.10),transparent 65%),
+    radial-gradient(800px 520px at 6% 4%,rgba(88,201,181,.06),transparent 70%),
+    linear-gradient(180deg,#070b16 0%,#0a1020 45%,#0c1324 100%);
+  background-size:240px 240px,112px 56px,180px 180px,900px 900px,900px 900px,auto,auto,auto;
+  background-repeat:repeat,repeat,repeat,no-repeat,no-repeat,no-repeat,no-repeat,no-repeat;
+  background-position:0 0,0 0,0 0,right top,left bottom,0 0,0 0,0 0;
+}
+/* sections get a soft clay wash so the texture reads as a surface, not noise */
+.section-wrap:nth-of-type(odd){background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--clay) 9%,transparent) 50%,transparent)}
+@media (max-width:640px){body{background-size:240px 240px,420px 420px,112px 56px,180px 180px,500px 500px,500px 500px,auto,auto,auto}}
