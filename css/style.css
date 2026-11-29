@@ -1884,3 +1884,26 @@ body.reduce-motion .seal-stamp,body.reduce-motion .seal-stamp::after{animation:n
 .sc-cell span{font-size:.6rem;color:var(--ink-soft);text-align:center;line-height:1.2}
 @media (max-width:700px){.sc-row{grid-template-columns:repeat(4,minmax(0,1fr))}}
 [data-theme="night"] .seal-cabinet{background:#0f1829}
+
+/* ═══ MOBILE NAVBAR — everything fits on one row, evenly padded ═══ */
+@media (max-width:900px){
+  .topnav{gap:8px;padding-left:10px;padding-right:10px}
+  .brand{gap:8px;min-width:0}
+  .nav-tools{gap:5px;margin-left:auto;flex-shrink:0}
+  .nav-tools .icon-btn{width:34px;height:34px;min-width:34px;min-height:0;margin:2px;border-radius:2px}
+  .lang-seg{padding:2px;gap:1px}
+  .lang-seg .seg-btn{min-width:26px;min-height:0;height:26px;padding:0 6px}
+  .menu-btn{display:flex}
+}
+@media (max-width:480px){
+  .topnav{gap:6px;padding-left:8px;padding-right:8px}
+  .brand-text{font-size:9px}
+  .brand-text span{font-size:6.5px;letter-spacing:.16em}
+  .brand-seal svg{width:30px;height:30px}
+  .nav-tools{gap:3px}
+  .nav-tools .icon-btn{width:32px;height:32px;min-width:32px;margin:1px}
+  .lang-seg .seg-btn{min-width:23px;padding:0 5px}
+}
+@media (max-width:380px){
+  .brand-text{display:none}
+}
