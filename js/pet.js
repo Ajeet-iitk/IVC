@@ -193,6 +193,7 @@ window.IVC = window.IVC || {};
     onMove(e);
     clearTimeout(pressTimer);
     if (onPup) {
+      if (IVC.Audio) IVC.Audio.unlock();
       pressPos = null;
       act = null; wander = null; resting = true;
       pet.hop = 1; pet.say = 1.6;

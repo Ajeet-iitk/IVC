@@ -280,12 +280,12 @@ window.IVC = window.IVC || {};
     if (t < whimperUntil) return;                       // never stack whimpers
     const vol = Math.min(1, (IVC.Settings ? IVC.Settings.get('sfxVol') : 0.65) * 1.15);
     try {
-      if (!whimperEl) { whimperEl = new Audio('assets/audio/puppy-whimper.mp3'); whimperEl.preload = 'auto'; }
+      if (!whimperEl) { whimperEl = new Audio('assets/audio/puppy-whimper.mp3'); whimperEl.preload = 'auto'; whimperEl.addEventListener('error', () => { console.warn('puppy whimper failed to load'); whimperUntil = 0; }); }
       clearInterval(whimperFade);
       whimperEl.currentTime = 0; whimperEl.volume = vol;
       const pr = whimperEl.play();
       whimperUntil = t + 3200;
-      if (pr && pr.catch) pr.catch(() => { whimperUntil = 0; synthWhine(); });
+      if (pr && pr.catch) pr.catch(err => { whimperUntil = 0; console.warn('whimper blocked:', err && err.name); if (ctx) synthWhine(); });
       // keep it to a short, soft phrase: fade out after ~2.4 s
       const t0 = performance.now();
       whimperFade = setInterval(() => {
@@ -327,6 +327,7 @@ window.IVC = window.IVC || {};
   };
 
   function play(name) {
+    if (IVC.Settings && IVC.Settings.get('sfx') && name === 'whine') { whimper(); return; }   // a plain <audio> clip: needs no AudioContext
     if (!ctx) return;
     if (!IVC.Settings || !IVC.Settings.get('sfx')) return;
     const fn = SFX[name]; if (fn) { try { fn(); } catch (e) {} }
