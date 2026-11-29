@@ -232,6 +232,14 @@ window.IVC = window.IVC || {};
     coin: () => { blip(1200, 0.06, 'square', 0.08, 1500); setTimeout(() => blip(1600, 0.08, 'square', 0.06, 1200), 55); },
     splash: () => { noiseHit(0.5, 900, 0.5, 0.16); blip(300, 0.2, 'sine', 0.06, 140); },
     dig: () => { noiseHit(0.12, 600, 1.8, 0.10); blip(140, 0.09, 'triangle', 0.05, 90); },
+    bark: () => { blip(330, 0.07, 'sawtooth', 0.10, 220); setTimeout(() => blip(260, 0.08, 'sawtooth', 0.09, 170), 90); },
+    purr: () => { blip(150, 0.24, 'triangle', 0.06, 120); setTimeout(() => blip(140, 0.22, 'triangle', 0.05, 110), 120); },
+    roar: () => { blip(120, 0.28, 'sawtooth', 0.09, 70); noiseHit(0.22, 420, 0.8, 0.05); },
+    brush: () => noiseHit(0.16, 3200, 1.2, 0.05),
+    sieve: () => { noiseHit(0.1, 1800, 1.4, 0.06); setTimeout(() => noiseHit(0.1, 2100, 1.4, 0.05), 90); },
+    ping: () => bell(1200, 0.5, 0.07),
+    jcb: () => { noiseHit(0.5, 260, 0.9, 0.12); blip(70, 0.4, 'sawtooth', 0.05, 52); },
+    camera: () => { noiseHit(0.05, 4000, 1.5, 0.08); blip(1500, 0.04, 'square', 0.05, 900); },
     unlock: () => { bell(880, 1.2, 0.12); setTimeout(() => bell(1320, 1.4, 0.1), 180); },
     page: () => noiseHit(0.18, 2400, 0.6, 0.05)
   };

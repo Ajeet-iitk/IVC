@@ -1,0 +1,388 @@
+/* ═══════════════════════════════════════════════════════════════
+   PET — a pixel companion that follows the cursor everywhere
+   ═══════════════════════════════════════════════════════════════ */
+window.IVC = window.IVC || {};
+(function (IVC) {
+  let cv = null, g = null, raf = null, active = false;
+  let W = 0, H = 0;
+  let last = 0, t = 0;
+  let initialized = false;
+
+  const pet = {
+    x: 0, y: 0, vx: 0, vy: 0,
+    tx: 0, ty: 0,
+    dir: 'right', moving: false, idle: 0,
+    phase: 0, blink: 0, nextBlink: 3,
+    hop: 0, say: 0, sayText: '', pounce: 0,
+    ready: false, kind: 'dog'
+  };
+  let pointer = { x: 0, y: 0, seen: false };
+  let dust = [], hearts = [];
+
+  const COL = {
+    dog: { body: '#c98a52', light: '#e3b27b', dark: '#9a6335', belly: '#efd3a8', nose: '#2a1a10', collar: '#b5432c' },
+    smilodon: { body: '#d8a24a', light: '#efc273', dark: '#a86a2a', belly: '#f2ddb0', nose: '#3a2416', collar: '#1d6d68' },
+    cat: { body: '#8f8472', light: '#b3a894', dark: '#655c4e', belly: '#e6dcc6', nose: '#2a1a10', collar: '#8a3b5a' }
+  };
+
+  function px(x, y, w, h, c) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+
+  function makeCanvas() {
+    if (cv) return;
+    cv = document.createElement('canvas');
+    cv.id = 'petCanvas';
+    cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cv);
+    g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    size();
+    window.addEventListener('resize', size);
+  }
+
+  function size() {
+    if (!cv) return;
+    W = Math.max(320, window.innerWidth);
+    H = Math.max(240, window.innerHeight);
+    cv.width = W; cv.height = H;
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+    if (!pet.ready) {
+      pet.x = W * 0.62; pet.y = H * 0.76;
+      pet.tx = pet.x; pet.ty = pet.y;
+      pet.ready = true;
+    }
+  }
+
+  function kind() {
+    const k = IVC.Settings.get('companionKind');
+    return k === 'smilodon' || k === 'cat' ? k : 'dog';
+  }
+
+  function enabled() {
+    return !!IVC.Settings.get('companion');
+  }
+
+  function speech(k) {
+    if (k === 'smilodon') return 'Mrrow!';
+    if (k === 'cat') return 'Meow.';
+    return 'Woof!';
+  }
+
+  function onMove(e) {
+    pointer.x = e.clientX; pointer.y = e.clientY; pointer.seen = true;
+    pet.idle = 0;
+    if (e.pointerType === 'touch') {
+      // keep the pet above the finger so it never covers the tap target
+      pet.tx = e.clientX;
+      pet.ty = e.clientY - 34;
+    } else {
+      pet.tx = e.clientX;
+      pet.ty = e.clientY + 22;
+    }
+  }
+
+  function onDown(e) {
+    if (!enabled()) return;
+    onMove(e);
+    pet.hop = 1;
+    pet.say = 1.1;
+    pet.sayText = speech(kind());
+    if (IVC.Audio) IVC.Audio.play(kind() === 'dog' ? 'bark' : kind() === 'cat' ? 'purr' : 'roar');
+    for (let i = 0; i < 4; i++) {
+      hearts.push({ x: pet.x + (Math.random() - 0.5) * 26, y: pet.y - 34, a: 1, vy: -16 - Math.random() * 10, vx: (Math.random() - 0.5) * 12 });
+    }
+  }
+
+  function tick(dt) {
+    if (!enabled()) return;
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const scale = coarse ? 2.35 : 3.05;
+    const targetX = pet.tx, targetY = pet.ty;
+    const dx = targetX - pet.x, dy = targetY - pet.y;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 700) {
+      pet.x = targetX - 40; pet.y = targetY;
+      pet.vx = 0; pet.vy = 0;
+    }
+
+    // spring chase
+    const k = dist > 240 ? 34 : 22;
+    const damp = 8.5;
+    pet.vx += dx * k * dt;
+    pet.vy += dy * k * dt;
+    pet.vx *= Math.exp(-damp * dt);
+    pet.vy *= Math.exp(-damp * dt);
+    const sp = Math.hypot(pet.vx, pet.vy);
+    const cap = 820;
+    if (sp > cap) { pet.vx = pet.vx / sp * cap; pet.vy = pet.vy / sp * cap; }
+    pet.x += pet.vx * dt;
+    pet.y += pet.vy * dt;
+
+    const speed = Math.hypot(pet.vx, pet.vy);
+    pet.moving = speed > 26;
+    if (Math.abs(pet.vx) > 12) pet.dir = pet.vx < 0 ? 'left' : 'right';
+    if (pet.moving) {
+      pet.phase += dt * (5 + Math.min(10, speed / 55));
+      pet.idle = 0;
+      if (Math.random() < dt * 8) {
+        dust.push({ x: pet.x - (pet.dir === 'right' ? 10 : -10) * scale, y: pet.y - 1, a: 0.5, vx: (Math.random() - 0.5) * 8, vy: -6 - Math.random() * 6, r: 1 + Math.random() * 2 });
+      }
+    } else {
+      pet.idle += dt;
+      pet.phase += dt * 1.5;
+    }
+
+    pet.idle = Math.max(0, pet.idle);
+    pet.hop = Math.max(0, pet.hop - dt * 3.4);
+    pet.say = Math.max(0, pet.say - dt);
+    pet.pounce = Math.max(0, pet.pounce - dt * 2.6);
+
+    pet.nextBlink -= dt;
+    if (pet.nextBlink <= 0) { pet.blink = 0.16; pet.nextBlink = 2.4 + Math.random() * 4.2; }
+    pet.blink = Math.max(0, pet.blink - dt);
+
+    // occasional idle chatter
+    if (!pet.moving && pet.say <= 0 && Math.random() < dt * 0.06) {
+      pet.say = 1.2; pet.sayText = speech(kind());
+    }
+
+    // particles
+    dust.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 18 * dt; p.a -= dt * 1.5; });
+    dust = dust.filter(p => p.a > 0);
+    hearts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9; });
+    hearts = hearts.filter(p => p.a > 0);
+
+    // sit offset while idle
+    pet.sit = pet.idle > 0.8 ? Math.min(1, (pet.idle - 0.8) * 3) : 0;
+  }
+
+  function tailWag(speed) {
+    return Math.sin(t * (speed ? 14 : 4)) * (speed ? 5 : 3);
+  }
+
+  function drawShadow(x, y, w) {
+    g.globalAlpha = 0.18;
+    g.fillStyle = '#0a0604';
+    g.beginPath(); g.ellipse(x, y + 2, w, 3.5, 0, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+  }
+
+  function drawDog(c, moving, sit, wag) {
+    // tail
+    g.strokeStyle = c.dark; g.lineWidth = 2.2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-8, -9 + sit * 2); g.quadraticCurveTo(-14, -13 + wag, -12 - wag * 0.4, -17 + wag * 0.5); g.stroke();
+    // body
+    px(-8, -10 + sit * 2, 15, 7, c.body);
+    px(-8, -10 + sit * 2, 15, 2, c.light);
+    px(-6, -5 + sit * 2, 11, 2, c.belly);
+    // legs
+    if (moving) {
+      const a = Math.sin(pet.phase * 1.7) * 2;
+      px(-7, -3, 2, 3 + a, c.dark);
+      px(-3, -3, 2, 3 - a, c.dark);
+      px(3, -3, 2, 3 - a, c.dark);
+      px(6, -3, 2, 3 + a, c.dark);
+    } else if (sit) {
+      px(-7, -3, 3, 3, c.dark); px(4, -3, 3, 3, c.dark);
+    } else {
+      px(-7, -3, 2, 3, c.dark); px(-3, -3, 2, 3, c.dark);
+      px(3, -3, 2, 3, c.dark); px(6, -3, 2, 3, c.dark);
+    }
+    // head
+    px(4, -16 + sit, 9, 8, c.body);
+    px(4, -16 + sit, 9, 2, c.light);
+    // floppy ears
+    px(3, -16 + sit, 3, 6, c.dark);
+    px(10, -15 + sit, 2, 5, c.dark);
+    // muzzle + nose
+    px(10, -10 + sit, 4, 3, c.belly);
+    px(13, -10 + sit, 1.5, 1.5, c.nose);
+    // eye
+    if (pet.blink <= 0) px(9, -14 + sit, 1.6, 1.6, c.nose);
+    else px(9, -13 + sit, 1.6, 0.8, c.nose);
+    // collar with a carnelian bead
+    px(5, -8 + sit, 8, 1.4, c.collar);
+    px(8, -7 + sit, 1.6, 1.6, '#f0c96a');
+    // tongue while running
+    if (moving && Math.sin(pet.phase * 2) > 0.2) px(12, -7 + sit, 2, 2, '#d96a5a');
+  }
+
+  function drawSmilodon(c, moving, sit, wag) {
+    // short tail
+    g.strokeStyle = c.dark; g.lineWidth = 2.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-9, -9 + sit * 2); g.quadraticCurveTo(-14, -11 + wag * 0.4, -13, -15); g.stroke();
+    // body
+    px(-9, -11 + sit * 2, 17, 8, c.body);
+    px(-9, -11 + sit * 2, 17, 2, c.light);
+    px(-7, -5 + sit * 2, 13, 2, c.belly);
+    // faint stripes
+    px(-5, -10 + sit * 2, 1.4, 6, c.dark); px(0, -10 + sit * 2, 1.4, 6, c.dark); px(5, -10 + sit * 2, 1.4, 6, c.dark);
+    // legs
+    if (moving) {
+      const a = Math.sin(pet.phase * 1.7) * 2;
+      px(-8, -3, 3, 3 + a, c.dark); px(-3, -3, 3, 3 - a, c.dark);
+      px(4, -3, 3, 3 - a, c.dark); px(7, -3, 3, 3 + a, c.dark);
+    } else {
+      px(-8, -3, 3, 3, c.dark); px(-3, -3, 3, 3, c.dark);
+      px(4, -3, 3, 3, c.dark); px(7, -3, 3, 3, c.dark);
+    }
+    // head
+    px(5, -18 + sit, 10, 9, c.body);
+    px(5, -18 + sit, 10, 2, c.light);
+    // round ears
+    px(4, -19 + sit, 3, 3, c.dark); px(13, -19 + sit, 3, 3, c.dark);
+    // muzzle
+    px(11, -11 + sit, 5, 3, c.belly);
+    px(15, -11 + sit, 1.6, 1.6, c.nose);
+    // little sabers
+    px(12, -9 + sit, 1.4, 4, '#f6f0dc');
+    px(14.4, -9 + sit, 1.4, 3.4, '#f6f0dc');
+    // eye
+    if (pet.blink <= 0) px(10, -16 + sit, 1.7, 1.7, c.nose);
+    else px(10, -15 + sit, 1.7, 0.8, c.nose);
+    // collar
+    px(6, -9 + sit, 9, 1.4, c.collar);
+    px(9.5, -8 + sit, 1.7, 1.7, '#f0c96a');
+  }
+
+  function drawCat(c, moving, sit, wag) {
+    g.strokeStyle = c.dark; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-7, -8 + sit); g.quadraticCurveTo(-14, -10 + wag, -12, -16); g.stroke();
+    px(-7, -9 + sit * 2, 13, 6, c.body);
+    px(-7, -9 + sit * 2, 13, 2, c.light);
+    px(-5, -5 + sit * 2, 9, 2, c.belly);
+    if (moving) {
+      const a = Math.sin(pet.phase * 1.7) * 1.8;
+      px(-6, -3, 2, 3 + a, c.dark); px(-2, -3, 2, 3 - a, c.dark);
+      px(3, -3, 2, 3 - a, c.dark); px(6, -3, 2, 3 + a, c.dark);
+    } else {
+      px(-6, -3, 2, 3, c.dark); px(-2, -3, 2, 3, c.dark);
+      px(3, -3, 2, 3, c.dark); px(6, -3, 2, 3, c.dark);
+    }
+    px(4, -15 + sit, 8, 8, c.body);
+    // pointy ears
+    px(4, -17 + sit, 2.5, 3, c.dark); px(10, -17 + sit, 2.5, 3, c.dark);
+    px(11, -10 + sit, 3, 2.5, c.belly);
+    px(13, -10 + sit, 1.2, 1.2, c.nose);
+    if (pet.blink <= 0) px(8.5, -13 + sit, 1.5, 1.5, c.nose);
+    else px(8.5, -12 + sit, 1.5, 0.7, c.nose);
+    px(5, -8 + sit, 7, 1.2, c.collar);
+    px(8, -7 + sit, 1.4, 1.4, '#f0c96a');
+  }
+
+  function drawSpeech(x, y, text) {
+    if (!text) return;
+    g.save();
+    g.font = '600 10px "Courier New", monospace';
+    const w = Math.ceil(g.measureText(text).width) + 12;
+    const bx = Math.round(x - w / 2), by = Math.round(y - 22);
+    g.globalAlpha = Math.min(1, pet.say * 2);
+    g.fillStyle = 'rgba(255,250,240,.96)';
+    g.fillRect(bx, by, w, 15);
+    g.beginPath(); g.moveTo(x - 3, by + 15); g.lineTo(x + 3, by + 15); g.lineTo(x, by + 20); g.fill();
+    g.fillStyle = '#2b1b12';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, x, by + 8);
+    g.restore();
+  }
+
+  function paint() {
+    if (!g) return;
+    g.clearRect(0, 0, W, H);
+    if (!enabled() || !pet.ready) return;
+
+    const k = kind();
+    const c = COL[k];
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const s = coarse ? 2.35 : 3.05;
+    const night = document.documentElement.dataset.theme === 'night';
+    const hop = Math.sin(pet.hop * Math.PI) * 12;
+    const sit = pet.sit || 0;
+    const moving = pet.moving;
+    const wag = tailWag(moving);
+
+    g.save();
+    g.translate(pet.x, pet.y - hop);
+
+    if (night) {
+      const glow = g.createRadialGradient(0, -12, 4, 0, -12, 46);
+      glow.addColorStop(0, 'rgba(240,201,106,.20)');
+      glow.addColorStop(1, 'rgba(240,201,106,0)');
+      g.fillStyle = glow;
+      g.beginPath(); g.arc(0, -12, 46, 0, Math.PI * 2); g.fill();
+    }
+
+    drawShadow(0, 0, 13 * s * 0.5);
+    g.scale(pet.dir === 'left' ? -s : s, s);
+    if (k === 'smilodon') drawSmilodon(c, moving, sit, wag);
+    else if (k === 'cat') drawCat(c, moving, sit, wag);
+    else drawDog(c, moving, sit, wag);
+
+    // collar bead glints at night
+    if (night) {
+      g.globalAlpha = 0.7 + Math.sin(t * 4) * 0.25;
+      g.fillStyle = '#ffe9a8';
+      g.fillRect(8.2, -7.4 + sit, 1.2, 1.2);
+      g.globalAlpha = 1;
+    }
+    g.restore();
+
+    // dust
+    dust.forEach(p => {
+      g.globalAlpha = Math.max(0, p.a);
+      g.fillStyle = '#d8c3a0';
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    });
+    g.globalAlpha = 1;
+
+    // hearts
+    hearts.forEach(p => {
+      g.globalAlpha = Math.max(0, p.a);
+      g.fillStyle = '#e06a5a';
+      const x = p.x, y = p.y;
+      g.fillRect(x - 3, y - 2, 2, 2); g.fillRect(x + 1, y - 2, 2, 2);
+      g.fillRect(x - 4, y, 8, 2); g.fillRect(x - 3, y + 2, 6, 2); g.fillRect(x - 1, y + 4, 2, 2);
+    });
+    g.globalAlpha = 1;
+
+    drawSpeech(pet.x, pet.y - 26 - hop, pet.sayText);
+  }
+
+  function loop(now) {
+    if (!active) return;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now; t += dt;
+    tick(dt);
+    paint();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function refresh() {
+    makeCanvas();
+    if (!enabled()) {
+      if (g) g.clearRect(0, 0, W, H);
+      if (cv) cv.style.display = 'none';
+      return;
+    }
+    if (cv) cv.style.display = 'block';
+    if (!active) {
+      active = true;
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    }
+  }
+
+  function init() {
+    if (initialized) { refresh(); return; }
+    initialized = true;
+    makeCanvas();
+    document.addEventListener('pointermove', onMove, { passive: true });
+    document.addEventListener('pointerdown', onDown, { passive: true });
+    document.addEventListener('touchstart', e => { if (e.touches[0]) onMove({ clientX: e.touches[0].clientX, clientY: e.touches[0].clientY, pointerType: 'touch' }); }, { passive: true });
+    if (IVC.Settings && IVC.Settings.onChange) IVC.Settings.onChange(() => refresh());
+    refresh();
+  }
+
+  IVC.Pet = { init, refresh, get element() { return cv; } };
+})(window.IVC);
