@@ -128,7 +128,8 @@ window.IVC = window.IVC || {};
     if (hinted || !enabled()) return;
     hinted = true;
     try { if (localStorage.getItem('ivc.pet.hint')) return; localStorage.setItem('ivc.pet.hint', '1'); } catch (e) {}
-    setTimeout(() => toast('Tip: double-click to throw a stick (F), Shift+double-click or T to throw it far · press and hold to make your pup dig for treasure (G)'), 5000);
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    setTimeout(() => toast(touch ? 'Tip: tap your pup to hear it · tap 🦴 to throw a stick · press and hold to make it dig' : 'Tip: double-click to throw a stick (F), Shift+double-click or T to throw it far · press and hold to make your pup dig for treasure (G)'), 5000);
   }
 
   const COL = {
